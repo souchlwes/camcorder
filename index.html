@@ -225,6 +225,10 @@
             <button class="sleek-btn" id="btn-pause" type="button">PAUSE</button>
             <button class="sleek-btn" id="btn-focus" type="button">FOCUS</button>
             <button class="sleek-btn" id="btn-exp" type="button">EXP</button>
+            <button class="sleek-btn" id="btn-wb" type="button">OUT</button>
+            <button class="sleek-btn" id="btn-disp" type="button">DISP</button>
+            <button class="sleek-btn" id="btn-speed" type="button">SP</button>
+            <button class="sleek-btn" id="btn-play" type="button">PLAY</button>
             <input id="file-dub" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" style="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;">
         </div>
 
@@ -234,6 +238,7 @@
                     <div id="start-screen">TAP TO PWR ON</div>
                     <video id="camera-feed" autoplay playsinline webkit-playsinline muted></video>
                     <video id="clip-feed" playsinline webkit-playsinline></video>
+                    <video id="play-feed" playsinline webkit-playsinline></video>
                     <canvas id="video-canvas" width="640" height="480"></canvas>
                     <div class="scanlines"></div>
                     <div class="vignette"></div>
@@ -312,6 +317,7 @@
         const startScreen = document.getElementById("start-screen");
         const cameraEl = document.getElementById("camera-feed");
         const clipEl = document.getElementById("clip-feed");
+        const playEl = document.getElementById("play-feed");
         const canvas = document.getElementById("video-canvas");
         const ctx = canvas.getContext("2d", { alpha: false });
         const work = document.createElement("canvas");
@@ -350,6 +356,10 @@
         const btnRecord = document.getElementById("btn-phys-record");
         const btnFocus = document.getElementById("btn-focus");
         const btnExp = document.getElementById("btn-exp");
+        const btnWb = document.getElementById("btn-wb");
+        const btnDisp = document.getElementById("btn-disp");
+        const btnSpeed = document.getElementById("btn-speed");
+        const btnPlay = document.getElementById("btn-play");
         const focusStatus = document.getElementById("focus-status");
         const expStatus = document.getElementById("exp-status");
         const focusBox = document.getElementById("focus-control-container");
@@ -388,6 +398,13 @@
         let manualExp = false;
         let night = false;
         let showDate = true;
+        let indoor = false;
+        let displayOn = true;
+        let lp = false;
+        let fade = 0;
+        let fadeDir = 0;
+        let lastPlayUrl = null;
+        let returnMode = "cam";
         let flashOn = false;
         let isRecording = false;
         let isPaused = false;
@@ -676,12 +693,35 @@
         }
 
         function sourceReady() {
+            if (mode === "play") return playEl.readyState >= 2 && playEl.videoWidth > 2;
             if (mode === "dub") return clipEl.readyState >= 2 && clipEl.videoWidth > 2;
             return !!(rawStream && cameraEl.readyState >= 2 && cameraEl.videoWidth > 2);
         }
 
         function activeSource() {
+            if (mode === "play") return playEl;
             return mode === "dub" ? clipEl : cameraEl;
+        }
+
+        function speedLabel() {
+            return lp ? "LP" : "SP";
+        }
+
+        function stepFade(dt) {
+            if (!fadeDir) return;
+            fade += fadeDir * (dt / 420);
+            if (fade <= 0) { fade = 0; fadeDir = 0; }
+            if (fade >= 1) { fade = 1; fadeDir = 0; }
+        }
+
+        function paintFade() {
+            if (fade < 0.01) return;
+            ctx.save();
+            ctx.globalAlpha = fade;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, W, H);
+            ctx.restore();
         }
 
         function cover(srcW, srcH, zoom) {
@@ -739,7 +779,8 @@
             lastTick = ts;
             lastFrame = ts;
 
-            const rolling = (isRecording && !isPaused) || (mode === "dub" && !clipEl.paused && !clipEl.ended);
+            stepFade(dt);
+            const rolling = (isRecording && !isPaused) || ((mode === "dub" || mode === "play") && !(mode === "play" ? playEl : clipEl).paused && !(mode === "play" ? playEl : clipEl).ended);
             if (rolling) {
                 tapeMs += dt;
                 counterEl.textContent = fmt(tapeMs);
@@ -748,6 +789,18 @@
             if (!sourceReady()) {
                 ctx.fillStyle = "#000";
                 ctx.fillRect(0, 0, W, H);
+                paintFade();
+                return;
+            }
+
+            if (mode === "play") {
+                const src = playEl;
+                const rect = cover(src.videoWidth, src.videoHeight, 1);
+                ctx.filter = "none";
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = "source-over";
+                ctx.drawImage(src, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, W, H);
+                paintFade();
                 return;
             }
 
@@ -755,6 +808,7 @@
             const s = stock();
             const rect = cover(src.videoWidth, src.videoHeight, currentZoom);
             let blur = s.soft + (manualFocus ? focusBlur : 0);
+            if (lp) blur += 0.4;
             if (currentZoom > OPTICAL) blur += Math.min(0.45, (currentZoom - OPTICAL) * 0.12);
 
             workCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -772,6 +826,7 @@
                 look.push("brightness(" + (manualExp ? exposure.toFixed(3) : s.bright) + ")");
                 look.push("saturate(" + s.sat + ")");
             }
+            if (lp && !night) look.push("saturate(0.9)");
             if (blur > 0.05) look.push("blur(" + blur.toFixed(2) + "px)");
             workCtx.filter = look.join(" ");
             if (mode === "cam" && facingMode === "user") {
@@ -794,6 +849,16 @@
                 workCtx.restore();
                 workCtx.filter = "none";
                 workCtx.globalAlpha = 1;
+                workCtx.globalCompositeOperation = "source-over";
+            }
+
+            if (indoor && !night) {
+                workCtx.save();
+                workCtx.globalCompositeOperation = "multiply";
+                workCtx.globalAlpha = 1;
+                workCtx.fillStyle = "rgba(255, 214, 186, 0.34)";
+                workCtx.fillRect(0, 0, W, H);
+                workCtx.restore();
                 workCtx.globalCompositeOperation = "source-over";
             }
 
@@ -823,6 +888,7 @@
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = "source-over";
             if (showDate) drawStamp();
+            paintFade();
         }
 
         function pickMime() {
@@ -848,6 +914,8 @@
             const ext = mime.includes("mp4") ? "mp4" : "webm";
             const filename = "HANDYCAM_" + Date.now() + "." + ext;
             const blob = new Blob(recordedChunks, { type: mime });
+            if (lastPlayUrl) URL.revokeObjectURL(lastPlayUrl);
+            lastPlayUrl = URL.createObjectURL(blob);
             const file = new File([blob], filename, { type: mime });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 try {
@@ -872,6 +940,7 @@
         function toggleRecording() {
             if (!powered) return;
             if (!isRecording) {
+                if (mode === "play") { flashWarn("STOP PLAY"); return; }
                 if (!sourceReady()) {
                     flashWarn(mode === "dub" ? "NO TAPE" : "NO CAM");
                     return;
@@ -886,6 +955,8 @@
                     clipEl.play().catch(() => {});
                 }
                 mechSound("start");
+                fade = 1;
+                fadeDir = -1;
                 recordedChunks = [];
                 const stream = canvas.captureStream(30);
                 const tracks = recordDest.stream.getAudioTracks();
@@ -915,6 +986,7 @@
                 btnPause.textContent = "PAUSE";
             } else {
                 mechSound("stop");
+                fadeDir = 1;
                 setTimeout(() => {
                     if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
                     isRecording = false;
@@ -922,11 +994,11 @@
                     container.classList.remove("is-recording");
                     statusText.textContent = mode === "dub" ? "PLAY" : "STBY";
                     statusText.style.color = "#eee";
-                    tapeSpeed.textContent = "SP";
+                    tapeSpeed.textContent = speedLabel();
                     btnRecord.classList.remove("active");
                     btnPause.classList.remove("active-pause");
                     btnPause.textContent = "PAUSE";
-                }, 280);
+                }, 460);
             }
         }
 
@@ -940,6 +1012,7 @@
 
         async function enterDub(file) {
             if (isRecording) { flashWarn("STOP REC"); return; }
+            leavePlay();
             ensureAudio();
             try { await audioCtx.resume(); } catch (e) {}
             if (clipUrl) URL.revokeObjectURL(clipUrl);
@@ -961,6 +1034,7 @@
 
         async function enterLive() {
             if (isRecording) { flashWarn("STOP REC"); return; }
+            leavePlay();
             mode = "cam";
             clipEl.pause();
             btnDub.textContent = "DUB";
@@ -972,6 +1046,79 @@
             if (!ok) flashWarn("NO CAM");
             else setProgram("mic");
         }
+
+        function leavePlay() {
+            playEl.pause();
+            btnPlay.textContent = "PLAY";
+            btnPlay.classList.remove("active");
+        }
+
+        async function playLast() {
+            if (!powered) return;
+            if (isRecording) { flashWarn("STOP REC"); return; }
+            clickSound();
+            if (mode === "play") {
+                const back = returnMode;
+                leavePlay();
+                mode = back;
+                if (back === "dub") {
+                    statusText.textContent = "PLAY";
+                    statusText.style.color = "#9ad7ff";
+                    clipEl.play().catch(() => {});
+                } else {
+                    statusText.textContent = "STBY";
+                    statusText.style.color = "#eee";
+                }
+                return;
+            }
+            if (!lastPlayUrl) { flashWarn("NO TAPE"); return; }
+            returnMode = mode === "dub" ? "dub" : "cam";
+            if (mode === "dub") clipEl.pause();
+            mode = "play";
+            btnPlay.textContent = "CAM";
+            btnPlay.classList.add("active");
+            statusText.textContent = "PLAY";
+            statusText.style.color = "#9ad7ff";
+            if (playEl.getAttribute("src") !== lastPlayUrl) playEl.src = lastPlayUrl;
+            if (playEl.ended) playEl.currentTime = 0;
+            try { await playEl.play(); }
+            catch (e) { flashWarn("NO PLAY"); }
+        }
+
+        playEl.addEventListener("ended", () => {
+            if (mode === "play") {
+                statusText.textContent = "END";
+                statusText.style.color = "#ffeb3b";
+            }
+        });
+
+        btnWb.addEventListener("click", () => {
+            if (!powered) return;
+            indoor = !indoor;
+            btnWb.textContent = indoor ? "IN" : "OUT";
+            btnWb.classList.toggle("active", indoor);
+            btnWb.style.color = indoor ? "#ffbf33" : "#eee";
+            clickSound();
+        });
+
+        btnDisp.addEventListener("click", () => {
+            if (!powered) return;
+            displayOn = !displayOn;
+            ui.style.visibility = displayOn ? "visible" : "hidden";
+            btnDisp.classList.toggle("active", !displayOn);
+            clickSound();
+        });
+
+        btnSpeed.addEventListener("click", () => {
+            if (!powered || isRecording) { if (isRecording) flashWarn("STOP REC"); return; }
+            lp = !lp;
+            btnSpeed.textContent = speedLabel();
+            tapeSpeed.textContent = speedLabel();
+            btnSpeed.classList.toggle("active", lp);
+            clickSound();
+        });
+
+        btnPlay.addEventListener("click", playLast);
 
         function step(type, dir) {
             if (type === "zoom") {
@@ -1134,6 +1281,19 @@
                     recDot.style.opacity = "1";
                     btnPause.classList.remove("active-pause");
                     btnPause.textContent = "PAUSE";
+                }
+                return;
+            }
+            if (mode === "play") {
+                if (playEl.paused || playEl.ended) {
+                    if (playEl.ended) playEl.currentTime = 0;
+                    playEl.play().catch(() => {});
+                    statusText.textContent = "PLAY";
+                    statusText.style.color = "#9ad7ff";
+                } else {
+                    playEl.pause();
+                    statusText.textContent = "PAUSE";
+                    statusText.style.color = "#ffeb3b";
                 }
                 return;
             }
