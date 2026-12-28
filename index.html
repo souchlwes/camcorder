@@ -2,33 +2,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>camcorder</title>
-    
-    <!-- Makes it run as a standalone app on iOS -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-
-<!-- Makes the top status bar black/transparent to match your dark aesthetic -->
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-
-<!-- The name that appears under the app icon on your home screen -->
-<meta name="apple-mobile-web-app-title" content="Camcorder">
-
-<!-- The icon that will show up on your home screen (you'll need to save a square image as apple-touch-icon.png) -->
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Camcorder">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="manifest.json">
-    
     <style>
         @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
-        
-        body { 
-            margin: 0; padding: 0; background-color: #050505; 
-            display: flex; justify-content: center; align-items: center; 
-            height: 100vh; /* Fallback */
-            height: 100dvh; /* Fix for iOS Safari address bar */
-            width: 100vw; overflow: hidden; 
-            font-family: 'VT323', monospace; color: #fff; user-select: none; 
-            -webkit-user-select: none;
+
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; }
+        body {
+            background: #050505;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; height: 100dvh; width: 100vw; overflow: hidden;
+            font-family: 'VT323', 'Courier New', monospace; color: #fff;
+            user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+            touch-action: manipulation;
         }
 
         .hardware-body {
@@ -36,205 +28,231 @@
             background: linear-gradient(180deg, #d4d4d4 0%, #a6a6a6 50%, #757575 100%);
             display: flex; justify-content: space-between; align-items: center;
             box-shadow: inset 0 0 30px rgba(0,0,0,0.5); position: relative;
-            box-sizing: border-box;
         }
-
         .left-panel {
             background: linear-gradient(90deg, #555, #888);
             display: flex; justify-content: center; align-items: center;
-            box-sizing: border-box; box-shadow: inset -5px 0 10px rgba(0,0,0,0.5); z-index: 10;
+            box-shadow: inset -5px 0 10px rgba(0,0,0,0.5); z-index: 10;
         }
-
         .center-screen-area { display: flex; justify-content: center; align-items: center; margin: 0; }
-
         .screen-bezel {
             background: #111; padding: 20px; border-radius: 8px; width: 100%;
-            box-sizing: border-box;
             box-shadow: inset 0 0 15px #000, 0 5px 15px rgba(0,0,0,0.8);
             position: relative; display: flex; justify-content: center; align-items: center;
         }
-
-        .brand-logo { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); font-family: 'Arial Black', sans-serif; font-size: 12px; color: #666; letter-spacing: 3px; z-index: 12; }
-
+        .brand-logo {
+            position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+            font-family: 'Arial Black', sans-serif; font-size: 12px; color: #666;
+            letter-spacing: 3px; z-index: 12;
+        }
         .right-grip {
             background: #222;
             background-image: repeating-linear-gradient(45deg, #1a1a1a 0, #1a1a1a 2px, #222 2px, #222 6px);
-            display: flex; justify-content: center; align-items: center; 
+            display: flex; justify-content: center; align-items: center;
             box-shadow: inset 10px 0 20px rgba(0,0,0,0.8); z-index: 10;
-            box-sizing: border-box;
+        }
+        .camcorder-container {
+            position: relative; width: 100%; height: 100%; background: #000;
+            overflow: hidden; border-radius: 4px; box-shadow: inset 0 0 10px #000;
+            transform: translateZ(0);
+        }
+        video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+        canvas { width: 100%; height: 100%; object-fit: contain; background: #000; image-rendering: auto; }
+
+        .scanlines {
+            position: absolute; inset: 0; pointer-events: none; z-index: 2;
+            background:
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.12) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 4px, 3px 100%;
+        }
+        .vignette {
+            position: absolute; inset: 0; pointer-events: none; z-index: 3;
+            background: radial-gradient(circle, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%);
+        }
+        .noise-overlay {
+            position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0.14;
+            mix-blend-mode: overlay;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+        .nightshot-overlay {
+            position: absolute; inset: 0; pointer-events: none; z-index: 4; display: none;
+            background: rgba(50, 255, 50, 0.1); mix-blend-mode: overlay;
         }
 
-        .camcorder-container { 
-            position: relative; width: 100%; height: 100%; background: #000; 
-            overflow: hidden; border-radius: 4px; box-shadow: inset 0 0 10px rgba(0,0,0,1); 
-            transform: translateZ(0); /* Forces iOS Safari to actually clip the border-radius */
+        .ui-overlay {
+            position: absolute; inset: 0; pointer-events: none; display: none; z-index: 10;
+            text-shadow: 2px 2px 0 #000; font-size: 22px; letter-spacing: 1px;
         }
-        
-        video { position: absolute; opacity: 0; pointer-events: none; }
-        canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-        
-        .scanlines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.04)); background-size: 100% 4px, 3px 100%; z-index: 2; }
-        .vignette { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; background: radial-gradient(circle, rgba(0,0,0,0) 50%, rgba(0,0,0,0.6) 100%); z-index: 3; }
-        
-        .noise-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E"); opacity: 0.15; mix-blend-mode: overlay; z-index: 4; transition: opacity 0.2s; }
-        
-        .nightshot-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; background-color: rgba(50, 255, 50, 0.1); display: none; z-index: 4; mix-blend-mode: overlay; }
-        
-        .ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; padding: 15px; box-sizing: border-box; text-shadow: 2px 2px 0px #000; font-size: 22px; letter-spacing: 1px; display: none; z-index: 10; }
-        .top-left { position: absolute; top: 15px; left: 15px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-        .top-right { position: absolute; top: 15px; right: 15px; text-align: right; }
-        .bottom-left { position: absolute; bottom: 15px; left: 15px; color: #ffeb3b; }
-        
+        .top-left { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 2px; }
+        .top-right { position: absolute; top: 12px; right: 12px; text-align: right; }
+        .bottom-left { position: absolute; bottom: 12px; left: 12px; color: #ffeb3b; }
         .status-row { display: flex; align-items: center; }
-        .rec-dot { width: 12px; height: 12px; background-color: #ff0000; border-radius: 50%; margin-right: 8px; display: none; }
+        .rec-dot { width: 12px; height: 12px; background: #ff0000; border-radius: 50%; margin-right: 8px; display: none; }
         .is-recording .rec-dot { display: block; animation: blink 1s step-end infinite; }
         .is-recording #status-text { color: #ff0000; }
-        .battery { animation: batteryFlicker 10s infinite; display: block; margin-bottom: 15px; }
+        .battery { display: block; margin-bottom: 8px; animation: batteryFlicker 10s infinite; }
+        #clip-name { font-size: 16px; color: #9ad7ff; max-width: 42vw; overflow: hidden; white-space: nowrap; }
+        #stock-readout { color: #ffeb3b; }
 
-        .zoom-indicator { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; font-size: 18px; }
+        .zoom-indicator { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; font-size: 18px; }
         .zoom-track { border: 2px solid #fff; position: relative; background: rgba(0,0,0,0.5); }
-        .zoom-fill { position: absolute; background: #fff; transition: all 0.1s; }
-        .zoom-digital-line { position: absolute; background: red; z-index: 2; }
-        
-        #osd-warnings { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: red; font-size: 32px; display: none; z-index: 15; text-shadow: 2px 2px #000; animation: blink 1s infinite; cursor: pointer; pointer-events: auto; text-align: center; }
-        
+        .zoom-fill { position: absolute; background: #fff; }
+        .zoom-digital-line { position: absolute; background: #ff2a2a; z-index: 2; }
+
+        #osd-warnings {
+            position: absolute; top: 46%; left: 50%; transform: translate(-50%, -50%);
+            color: #ff3b3b; font-size: 28px; display: none; z-index: 15;
+            text-shadow: 2px 2px #000; text-align: center; pointer-events: none;
+            max-width: 90%;
+        }
         #save-indicator {
-            position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
-            color: #00ff00; font-size: 36px; text-shadow: 3px 3px 0px #000;
-            display: none; z-index: 9999; animation: blink 0.5s step-end infinite;
+            position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%);
+            color: #00ff00; font-size: 34px; text-shadow: 3px 3px 0 #000;
+            display: none; z-index: 16; animation: blink 0.5s step-end infinite;
             text-align: center; pointer-events: none;
         }
-
-        #focus-status, #exp-status { font-size: 18px; color: #fff; }
+        #focus-status, #exp-status { font-size: 18px; }
 
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
         @keyframes batteryFlicker { 0%, 98%, 100% { opacity: 1; } 99% { opacity: 0.3; } }
-        
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
         .sleek-btn {
             background: linear-gradient(to bottom, #5a5a5a, #333);
-            border: 1px solid #111; border-top: 1px solid #777; border-radius: 6px; 
+            border: 1px solid #111; border-top: 1px solid #777; border-radius: 6px;
             color: #eee; font-family: Arial, sans-serif; font-weight: bold; font-size: 11px;
             box-shadow: 0 4px 5px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
             cursor: pointer; touch-action: none; text-transform: uppercase; text-align: center;
-            transition: all 0.1s;
         }
-        .sleek-btn:active, .sleek-btn.active { 
+        .sleek-btn:active, .sleek-btn.active {
             background: linear-gradient(to bottom, #333, #222); color: #888;
-            box-shadow: 0 1px 1px rgba(0,0,0,0.6), inset 0 2px 4px rgba(0,0,0,0.8); 
-            transform: translateY(3px); border-top: 1px solid #111;
+            box-shadow: 0 1px 1px rgba(0,0,0,0.6), inset 0 2px 4px rgba(0,0,0,0.8);
+            transform: translateY(2px); border-top: 1px solid #111;
         }
         .sleek-btn.active-pause { background: linear-gradient(to bottom, #cca300, #997a00); color: #fff; border-top: 1px solid #ffcc00; }
 
-        .control-group { display: flex; flex-direction: column; align-items: center; width: 60%; margin-bottom: 15px; }
-        .control-label { font-size: 10px; color: #aaa; font-family: Arial, sans-serif; margin-bottom: 5px; font-weight: bold; letter-spacing: 1px; text-shadow: 1px 1px 0 #000;}
-        
-        .vertical-rocker { display: flex; flex-direction: column; background: #1a1a1a; padding: 4px; border-radius: 12px; box-shadow: inset 0 2px 5px #000, 0 1px 1px rgba(255,255,255,0.1); border: 1px solid #000; width: 100%; box-sizing: border-box;}
-        .vertical-rocker .sleek-btn { border-radius: 8px 8px 2px 2px; margin: 1px 0; padding: 15px 0; width: 100%; font-size: 14px;}
+        .control-group { display: flex; flex-direction: column; align-items: center; width: 60%; margin-bottom: 12px; }
+        .control-label { font-size: 10px; color: #aaa; font-family: Arial, sans-serif; margin-bottom: 4px; font-weight: bold; letter-spacing: 1px; text-shadow: 1px 1px 0 #000; }
+        .vertical-rocker, .horizontal-rocker {
+            display: flex; background: #1a1a1a; padding: 4px; border-radius: 12px;
+            box-shadow: inset 0 2px 5px #000, 0 1px 1px rgba(255,255,255,0.1);
+            border: 1px solid #000; width: 100%;
+        }
+        .vertical-rocker { flex-direction: column; }
+        .vertical-rocker .sleek-btn { border-radius: 8px 8px 2px 2px; margin: 1px 0; padding: 14px 0; width: 100%; font-size: 14px; }
         .vertical-rocker .btn-bottom { border-radius: 2px 2px 8px 8px; }
-
-        .horizontal-rocker { display: flex; flex-direction: row; background: #1a1a1a; padding: 4px; border-radius: 12px; box-shadow: inset 0 2px 5px #000, 0 1px 1px rgba(255,255,255,0.1); border: 1px solid #000; width: 100%; justify-content: center; box-sizing: border-box;}
+        .horizontal-rocker { flex-direction: row; justify-content: center; }
         .horizontal-rocker .sleek-btn { border-radius: 8px 2px 2px 8px; margin: 0 1px; padding: 10px 0; width: 50%; font-size: 16px; }
         .horizontal-rocker .btn-right { border-radius: 2px 8px 8px 2px; }
 
-        .record-wrapper { 
-            background: linear-gradient(135deg, #e6e6e6, #888); border-radius: 50%; 
+        .record-wrapper {
+            background: linear-gradient(135deg, #e6e6e6, #888); border-radius: 50%;
             box-shadow: inset 0 2px 5px #fff, 0 4px 6px rgba(0,0,0,0.7); border: 1px solid #555;
-            display: flex; justify-content: center; align-items: center; margin-top: 10px;
+            display: flex; justify-content: center; align-items: center; margin-top: 8px;
         }
         .phys-record-btn {
-            border-radius: 50%; background: radial-gradient(circle at 30% 30%, #ff4d4d, #cc0000); border: 2px solid #600;
-            box-shadow: inset 0 2px 4px rgba(255,255,255,0.4), 0 3px 5px rgba(0,0,0,0.5); cursor: pointer; transition: all 0.1s;
+            border-radius: 50%; background: radial-gradient(circle at 30% 30%, #ff4d4d, #cc0000);
+            border: 2px solid #600; box-shadow: inset 0 2px 4px rgba(255,255,255,0.4), 0 3px 5px rgba(0,0,0,0.5);
+            cursor: pointer; touch-action: manipulation;
         }
-        .phys-record-btn:active, .phys-record-btn.active { 
-            box-shadow: inset 0 4px 8px rgba(0,0,0,0.8), 0 1px 1px rgba(0,0,0,0.5); 
-            transform: translateY(2px); background: radial-gradient(circle at 30% 30%, #cc0000, #800000);
+        .phys-record-btn:active, .phys-record-btn.active {
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.8); transform: translateY(2px);
+            background: radial-gradient(circle at 30% 30%, #cc0000, #800000);
+        }
+        #start-screen {
+            position: absolute; inset: 0; background: #000; display: flex;
+            justify-content: center; align-items: center; z-index: 20;
+            font-size: 24px; animation: pulse 2s infinite; cursor: pointer; text-align: center; padding: 16px;
         }
 
-        #start-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; justify-content: center; align-items: center; z-index: 20; font-size: 24px; animation: pulse 2s infinite; cursor: pointer; pointer-events: auto; }
-        
         @media (orientation: landscape) {
             .hardware-body { flex-direction: row; }
-            .left-panel { width: 15%; height: 100%; flex-direction: column; border-right: 4px solid #333; padding: 10px 5px; gap: 10px; }
-            .center-screen-area { width: 60%; height: 100%; flex-grow: 1; box-sizing: border-box; }
+            .left-panel {
+                width: 16%; height: 100%; flex-direction: column; border-right: 4px solid #333;
+                padding: 8px 4px; gap: 6px; overflow-y: auto;
+            }
+            .center-screen-area { width: 60%; height: 100%; flex-grow: 1; }
             .screen-bezel { height: 85vh; aspect-ratio: 4 / 3; }
-            .right-grip { width: 20%; height: 100%; flex-direction: column; border-left: 6px solid #111; border-radius: 40px 0 0 40px; gap: 10px; }
-            
-            .sleek-btn { padding: 10px 5px; width: 90%; }
+            .right-grip {
+                width: 20%; height: 100%; flex-direction: column; border-left: 6px solid #111;
+                border-radius: 40px 0 0 40px; gap: 8px; overflow-y: auto;
+            }
+            .sleek-btn { padding: 7px 4px; width: 92%; }
             .record-wrapper { padding: 6px; }
             .phys-record-btn { width: 42px; height: 42px; }
-
             .zoom-indicator { flex-direction: column; }
             .zoom-track { width: 8px; height: 100px; margin: 5px 0; }
             .zoom-fill { bottom: 0; left: 0; width: 100%; }
-            .zoom-digital-line { bottom: 40%; left: 0; width: 100%; height: 2px; }
+            .zoom-digital-line { bottom: 42%; left: 0; width: 100%; height: 2px; }
         }
-
         @media (orientation: portrait) {
-            .hardware-body { flex-direction: column; justify-content: space-between; }
-            .left-panel { width: 100%; flex: 0 0 auto; flex-direction: row; border-bottom: 4px solid #333; padding: 10px 5px; gap: 4px; flex-wrap: wrap; justify-content: center; }
-            .center-screen-area { width: 100%; flex: 1 1 auto; padding: 15px; box-sizing: border-box; min-height: 0; }
-            .screen-bezel { width: 100%; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: unset; padding: 12px; }
-            .right-grip { width: 100%; flex: 0 0 auto; flex-direction: row; border-top: 6px solid #111; padding: 15px 10px; justify-content: space-around; gap: 0;}
-            
-            .sleek-btn { padding: 8px 2px; flex: 1 1 20%; margin: 2px; font-size: 10px; } 
-            
-            .control-group { width: 25%; margin-bottom: 0; margin-right: 2%; }
+            .hardware-body { flex-direction: column; }
+            .left-panel {
+                width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap;
+                border-bottom: 4px solid #333; padding: 8px 4px; gap: 4px; justify-content: center;
+            }
+            .center-screen-area { width: 100%; flex: 1 1 auto; padding: 12px; min-height: 0; }
+            .screen-bezel { width: 100%; height: 100%; padding: 12px; }
+            .right-grip {
+                width: 100%; flex: 0 0 auto; flex-direction: row; border-top: 6px solid #111;
+                padding: 12px 8px; justify-content: space-around;
+            }
+            .sleek-btn { padding: 8px 2px; flex: 1 1 18%; margin: 0; font-size: 10px; }
+            .control-group { width: 25%; margin: 0 2% 0 0; }
             .vertical-rocker { flex-direction: row; }
-            .vertical-rocker .sleek-btn { border-radius: 8px 2px 2px 8px; margin: 0 1px; padding: 15px 0; }
+            .vertical-rocker .sleek-btn { border-radius: 8px 2px 2px 8px; margin: 0 1px; padding: 14px 0; }
             .vertical-rocker .btn-bottom { border-radius: 2px 8px 8px 2px; }
-            
-            .record-wrapper { width: 60px; height: 60px; margin-top: 0; margin-left: 2%; }
-            .phys-record-btn { width: 46px; height: 46px; }
-            
+            .record-wrapper { width: 58px; height: 58px; margin: 0 0 0 2%; }
+            .phys-record-btn { width: 44px; height: 44px; }
             .ui-overlay { font-size: 18px; }
-            .top-left, .top-right { top: 40px; } 
-            .zoom-indicator { flex-direction: row; top: 15px; left: 50%; transform: translateX(-50%); width: 160px; justify-content: center; }
-            .zoom-track { width: 100px; height: 8px; margin: 0 10px; }
+            .zoom-indicator { flex-direction: row; top: 10px; left: 50%; transform: translateX(-50%); width: 170px; justify-content: center; }
+            .zoom-track { width: 108px; height: 8px; margin: 0 8px; }
             .zoom-fill { top: 0; left: 0; height: 100%; }
-            .zoom-digital-line { top: 0; left: 60%; width: 2px; height: 100%; }
+            .zoom-digital-line { top: 0; left: 42%; width: 2px; height: 100%; }
         }
-
     </style>
 </head>
 <body>
-
     <div class="hardware-body">
         <div class="left-panel">
-            <button class="sleek-btn" id="btn-flip">LENS</button>
-            <button class="sleek-btn" id="btn-flash">FLASH</button> 
-            <button class="sleek-btn" id="btn-nightshot">NIGHT</button>
-            <button class="sleek-btn" id="btn-date">DATE</button> 
-            <button class="sleek-btn" id="btn-pause">PAUSE</button> 
-            <button class="sleek-btn" id="btn-focus">FOCUS</button> 
-            <button class="sleek-btn" id="btn-exp">EXP</button> 
+            <button class="sleek-btn" id="btn-flip" type="button">LENS</button>
+            <button class="sleek-btn" id="btn-flash" type="button">FLASH</button>
+            <button class="sleek-btn" id="btn-nightshot" type="button">NIGHT</button>
+            <button class="sleek-btn" id="btn-date" type="button">DATE</button>
+            <button class="sleek-btn" id="btn-stock" type="button">HI8</button>
+            <button class="sleek-btn" id="btn-dub" type="button">DUB</button>
+            <button class="sleek-btn" id="btn-pause" type="button">PAUSE</button>
+            <button class="sleek-btn" id="btn-focus" type="button">FOCUS</button>
+            <button class="sleek-btn" id="btn-exp" type="button">EXP</button>
+            <input id="file-dub" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" style="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;">
         </div>
 
         <div class="center-screen-area">
             <div class="screen-bezel">
                 <div class="camcorder-container" id="container">
                     <div id="start-screen">TAP TO PWR ON</div>
-                    <video id="camera-feed" autoplay playsinline muted></video>
-                    <canvas id="video-canvas" style="background-color: #000;"></canvas>
-                    
+                    <video id="camera-feed" autoplay playsinline webkit-playsinline muted></video>
+                    <video id="clip-feed" playsinline webkit-playsinline></video>
+                    <canvas id="video-canvas" width="640" height="480"></canvas>
                     <div class="scanlines"></div>
                     <div class="vignette"></div>
                     <div class="noise-overlay" id="noise-layer"></div>
                     <div class="nightshot-overlay" id="ns-overlay"></div>
-                    
-                    <div id="osd-warnings">C:31:22</div>
+                    <div id="osd-warnings"></div>
                     <div id="save-indicator">DATA SAVED</div>
-
                     <div class="ui-overlay" id="ui">
                         <div class="top-left">
                             <div class="status-row">
                                 <div class="rec-dot" id="rec-dot"></div>
                                 <span id="status-text">STBY</span>
                             </div>
+                            <span id="stock-readout">HI8</span>
                             <span id="focus-status">AF</span>
                             <span id="exp-status" style="display:none;">EV 0.0</span>
+                            <span id="clip-name"></span>
                         </div>
                         <div class="top-right"><span class="battery">[■■■]</span></div>
-                        
                         <div class="zoom-indicator">
                             <span>W</span>
                             <div class="zoom-track">
@@ -243,8 +261,7 @@
                             </div>
                             <span id="zoom-t-label">T</span>
                         </div>
-
-                        <div class="bottom-left"><span id="tape-speed">SP</span></div>
+                        <div class="bottom-left"><span id="tape-speed">SP</span> <span id="counter">0:00:00</span></div>
                     </div>
                 </div>
                 <div class="brand-logo">DIGITAL HANDYCAM</div>
@@ -252,797 +269,949 @@
         </div>
 
         <div class="right-grip">
-            <!-- ZOOM CONTROL -->
             <div class="control-group">
                 <span class="control-label">ZOOM</span>
                 <div class="vertical-rocker">
-                    <button class="sleek-btn" id="btn-zoom-in">T</button>
-                    <button class="sleek-btn btn-bottom" id="btn-zoom-out">W</button>
+                    <button class="sleek-btn" id="btn-zoom-in" type="button">T</button>
+                    <button class="sleek-btn btn-bottom" id="btn-zoom-out" type="button">W</button>
                 </div>
             </div>
-            
-            <!-- BUTTON-BASED FOCUS CONTROL -->
             <div class="control-group" id="focus-control-container" style="display:none;">
                 <span class="control-label">MANUAL FOCUS</span>
                 <div class="horizontal-rocker">
-                    <button class="sleek-btn" id="btn-focus-near">-</button>
-                    <button class="sleek-btn btn-right" id="btn-focus-far">+</button>
+                    <button class="sleek-btn" id="btn-focus-near" type="button">-</button>
+                    <button class="sleek-btn btn-right" id="btn-focus-far" type="button">+</button>
                 </div>
             </div>
-
-            <!-- BUTTON-BASED EXPOSURE CONTROL -->
             <div class="control-group" id="exp-control-container" style="display:none;">
-                <span class="control-label">EXPOSURE (EV)</span>
+                <span class="control-label">EXPOSURE</span>
                 <div class="horizontal-rocker">
-                    <button class="sleek-btn" id="btn-exp-down">-</button>
-                    <button class="sleek-btn btn-right" id="btn-exp-up">+</button>
+                    <button class="sleek-btn" id="btn-exp-down" type="button">-</button>
+                    <button class="sleek-btn btn-right" id="btn-exp-up" type="button">+</button>
                 </div>
             </div>
-
             <div class="record-wrapper">
-                <button class="phys-record-btn" id="btn-phys-record"></button>
+                <button class="phys-record-btn" id="btn-phys-record" type="button" aria-label="Record"></button>
             </div>
         </div>
     </div>
 
     <script>
-        const container = document.getElementById('container');
-        const startScreen = document.getElementById('start-screen');
-        const videoElement = document.getElementById('camera-feed');
-        
-        const canvas = document.getElementById('video-canvas');
-        const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-        const offscreenCanvas = document.createElement('canvas');
-        const offCtx = offscreenCanvas.getContext('2d', { alpha: false });
-        
-        const ui = document.getElementById('ui');
-        const statusText = document.getElementById('status-text');
-        const recDot = document.getElementById('rec-dot');
-        const tapeSpeed = document.getElementById('tape-speed');
-        const nsOverlay = document.getElementById('ns-overlay');
-        const noiseLayer = document.getElementById('noise-layer');
-        const osdWarnings = document.getElementById('osd-warnings');
-        const saveIndicator = document.getElementById('save-indicator');
-        const zoomBar = document.getElementById('zoom-bar');
-        const zoomTLabel = document.getElementById('zoom-t-label');
-        
-        const btnZoomIn = document.getElementById('btn-zoom-in');
-        const btnZoomOut = document.getElementById('btn-zoom-out');
-        const btnFlip = document.getElementById('btn-flip');
-        const btnFlash = document.getElementById('btn-flash'); 
-        const btnNightshot = document.getElementById('btn-nightshot');
-        const btnDate = document.getElementById('btn-date'); 
-        const btnPause = document.getElementById('btn-pause');
-        const btnRecord = document.getElementById('btn-phys-record');
+        const W = 640, H = 480;
+        const OPTICAL = 3;
+        const MAX_ZOOM = 6;
 
-        // Focus & Exposure Elements
-        const btnFocus = document.getElementById('btn-focus');
-        const focusStatus = document.getElementById('focus-status');
-        const focusControlContainer = document.getElementById('focus-control-container');
-        const btnFocusNear = document.getElementById('btn-focus-near');
-        const btnFocusFar = document.getElementById('btn-focus-far');
+        const STOCKS = {
+            hi8: { id: "hi8", label: "HI8", hold: 0.9, smear: 0.2, soft: 0.2, contrast: 0.95, bright: 1.04, sat: 1.12, chroma: 0.42, chromaBlur: 2.2, shift: 1, lp: 9800, hiss: 0.0024, wow: 0.0011, presence: 1.6, hp: 80 },
+            dv:  { id: "dv",  label: "DV",  hold: 0.96, smear: 0.08, soft: 0, contrast: 1.02, bright: 1.02, sat: 1.04, chroma: 0.14, chromaBlur: 1.1, shift: 0.5, lp: 14000, hiss: 0.0009, wow: 0.00025, presence: 0.4, hp: 70 },
+            vhs: { id: "vhs", label: "VHS", hold: 0.84, smear: 0.26, soft: 0.35, contrast: 0.92, bright: 1.05, sat: 1.16, chroma: 0.5, chromaBlur: 3, shift: 1.4, lp: 6800, hiss: 0.0048, wow: 0.0034, presence: 2.2, hp: 110 }
+        };
+        const STOCK_ORDER = ["hi8", "dv", "vhs"];
 
-        const btnExp = document.getElementById('btn-exp');
-        const expStatus = document.getElementById('exp-status');
-        const expControlContainer = document.getElementById('exp-control-container');
-        const btnExpDown = document.getElementById('btn-exp-down');
-        const btnExpUp = document.getElementById('btn-exp-up');
+        const container = document.getElementById("container");
+        const startScreen = document.getElementById("start-screen");
+        const cameraEl = document.getElementById("camera-feed");
+        const clipEl = document.getElementById("clip-feed");
+        const canvas = document.getElementById("video-canvas");
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const work = document.createElement("canvas");
+        work.width = W; work.height = H;
+        const workCtx = work.getContext("2d", { alpha: false });
+        const prev = document.createElement("canvas");
+        prev.width = W; prev.height = H;
+        const prevCtx = prev.getContext("2d", { alpha: false });
+        const grain = document.createElement("canvas");
+        grain.width = 128; grain.height = 128;
+        const grainCtx = grain.getContext("2d", { alpha: true });
 
-        let rawStream;
-        let mediaRecorder;
-        let recordedChunks = [];
+        const ui = document.getElementById("ui");
+        const statusText = document.getElementById("status-text");
+        const tapeSpeed = document.getElementById("tape-speed");
+        const counterEl = document.getElementById("counter");
+        const stockReadout = document.getElementById("stock-readout");
+        const clipNameEl = document.getElementById("clip-name");
+        const osd = document.getElementById("osd-warnings");
+        const saveIndicator = document.getElementById("save-indicator");
+        const noiseLayer = document.getElementById("noise-layer");
+        const nsOverlay = document.getElementById("ns-overlay");
+        const zoomBar = document.getElementById("zoom-bar");
+        const zoomTLabel = document.getElementById("zoom-t-label");
+        const recDot = document.getElementById("rec-dot");
+
+        const btnZoomIn = document.getElementById("btn-zoom-in");
+        const btnZoomOut = document.getElementById("btn-zoom-out");
+        const btnFlip = document.getElementById("btn-flip");
+        const btnFlash = document.getElementById("btn-flash");
+        const btnNight = document.getElementById("btn-nightshot");
+        const btnDate = document.getElementById("btn-date");
+        const btnStock = document.getElementById("btn-stock");
+        const btnDub = document.getElementById("btn-dub");
+        const btnPause = document.getElementById("btn-pause");
+        const btnRecord = document.getElementById("btn-phys-record");
+        const btnFocus = document.getElementById("btn-focus");
+        const btnExp = document.getElementById("btn-exp");
+        const focusStatus = document.getElementById("focus-status");
+        const expStatus = document.getElementById("exp-status");
+        const focusBox = document.getElementById("focus-control-container");
+        const expBox = document.getElementById("exp-control-container");
+        const fileInput = document.getElementById("file-dub");
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        workCtx.imageSmoothingEnabled = true;
+        workCtx.imageSmoothingQuality = "high";
+
+        (function paintGrain() {
+            const img = grainCtx.createImageData(128, 128);
+            const d = img.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const v = 80 + Math.random() * 160;
+                d[i] = d[i + 1] = d[i + 2] = v;
+                d[i + 3] = 255;
+            }
+            grainCtx.putImageData(img, 0, 0);
+        })();
+
+        const vignette = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.68);
+        vignette.addColorStop(0, "rgba(0,0,0,0)");
+        vignette.addColorStop(1, "rgba(0,0,0,0.5)");
+
+        let powered = false;
+        let rawStream = null;
+        let facingMode = "environment";
+        let mode = "cam";
+        let stockId = "hi8";
+        let currentZoom = 1;
+        let focusBlur = 0;
+        let manualFocus = false;
+        let exposure = 1;
+        let manualExp = false;
+        let night = false;
+        let showDate = true;
+        let flashOn = false;
         let isRecording = false;
         let isPaused = false;
-        let stoppingFlag = false; 
-        
-        let audioCtx;
-        let micSource;
-        let highpass;
-        let processedAudioDestination;
-        let hissNode;
-        let zoomMotorOsc;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let audioCtx = null;
+        let inputGain, hp, presence, lowpass, delayNode, wowDepth, hissGain, monitorGain, recordDest, zoomGain;
+        let micSource = null;
+        let clipNode = null;
+        let clipUrl = null;
+        let holdTimer = 0;
+        let tapeMs = 0;
+        let lastTick = 0;
+        let warnTimer = 0;
+        let tearUntil = 0;
+        let nextTear = 8000;
+        let tear = { y: 0, h: 12, shift: 0 };
+        let loopOn = false;
+        let lastFrame = 0;
 
-        let currentZoom = 1.0;
-        const maxZoom = 3.5;
-        const digitalZoomThreshold = 2.0; 
-        let zoomInterval;
-        
-        let focusBlurAmount = 0;
-        let isManualFocus = false; 
-        let focusInterval;
-        
-        let exposureValue = 1.0;
-        let isManualExp = false;
-        let expInterval;
+        function stock() { return STOCKS[stockId]; }
 
-        let isFlashOn = false; 
-
-        let isGlitching = false;
-        let isBlueScreen = false;
-        
-        let facingMode = "environment"; 
-        let isNightShot = false;
-        let showDate = false; // Turned off by default now
-
-        startScreen.addEventListener('click', async () => { 
-            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-            await startCamera(); 
-        });
-        
-        btnRecord.addEventListener('click', () => { if(rawStream) toggleRecording(); });
-        
-        btnFlip.addEventListener('click', async () => { 
-            if(rawStream) {
-                isFlashOn = false;
-                btnFlash.classList.remove('active');
-                btnFlash.style.color = '#eee';
-
-                rawStream.getTracks().forEach(track => track.stop());
-                facingMode = facingMode === "environment" ? "user" : "environment";
-                await startCamera();
-            }
-        });
-
-        osdWarnings.addEventListener('click', () => { osdWarnings.style.display = 'none'; });
-
-        btnFlash.addEventListener('click', async () => {
-            if(!rawStream) return;
-            const track = rawStream.getVideoTracks()[0];
-            
-            try {
-                isFlashOn = !isFlashOn;
-                await track.applyConstraints({
-                    advanced: [{ torch: isFlashOn }]
-                });
-                
-                if (isFlashOn) {
-                    btnFlash.classList.add('active');
-                    btnFlash.style.color = '#ffeb3b';
-                } else {
-                    btnFlash.classList.remove('active');
-                    btnFlash.style.color = '#eee';
-                }
-            } catch (err) {
-                isFlashOn = false;
-                btnFlash.classList.remove('active');
-                btnFlash.style.color = '#eee';
-                
-                osdWarnings.innerText = 'NO FLASH';
-                osdWarnings.style.display = 'block';
-                setTimeout(() => { osdWarnings.style.display = 'none'; }, 2000);
-            }
-            playTapeMechanicalSound('click');
-        });
-
-        btnPause.addEventListener('click', () => {
-            if (!isRecording || !mediaRecorder) return;
-            if (mediaRecorder.state === 'recording') {
-                mediaRecorder.pause();
-                isPaused = true;
-                statusText.innerText = 'PAUSE';
-                statusText.style.color = '#ffeb3b';
-                recDot.style.animation = 'none';
-                recDot.style.opacity = '0.5';
-                btnPause.classList.add('active-pause');
-                btnPause.innerText = 'RESUME';
-                playTapeMechanicalSound('click');
-            } else if (mediaRecorder.state === 'paused') {
-                mediaRecorder.resume();
-                isPaused = false;
-                statusText.innerText = 'REC';
-                statusText.style.color = '#ff0000';
-                recDot.style.animation = 'blink 1s step-end infinite';
-                recDot.style.opacity = '1';
-                btnPause.classList.remove('active-pause');
-                btnPause.innerText = 'PAUSE';
-                playTapeMechanicalSound('click');
-            }
-        });
-
-        btnNightshot.addEventListener('click', () => {
-            if(!rawStream) return;
-            isNightShot = !isNightShot;
-            if (isNightShot) {
-                btnNightshot.style.color = '#00ff00';
-                btnNightshot.classList.add('active');
-            } else {
-                btnNightshot.style.color = '#eee';
-                btnNightshot.classList.remove('active');
-            }
-            nsOverlay.style.display = isNightShot ? 'block' : 'none';
-            playTapeMechanicalSound('click'); 
-        });
-
-        btnDate.addEventListener('click', () => {
-            if(!rawStream) return;
-            showDate = !showDate;
-            if (showDate) {
-                btnDate.classList.add('active');
-                btnDate.style.color = '#ffeb3b';
-            } else {
-                btnDate.classList.remove('active');
-                btnDate.style.color = '#eee';
-            }
-            playTapeMechanicalSound('click');
-        });
-
-        // ----------------------------------------------------
-        // Focus & Exposure Display Logic
-        // ----------------------------------------------------
-        btnFocus.addEventListener('click', () => {
-            if(!rawStream) return;
-            isManualFocus = !isManualFocus;
-            if (isManualFocus) {
-                isManualExp = false; btnExp.classList.remove('active');
-                expControlContainer.style.display = 'none'; expStatus.style.display = 'none';
-                
-                btnFocus.classList.add('active');
-                focusStatus.innerText = 'MF'; focusStatus.style.color = '#ffeb3b';
-                focusControlContainer.style.display = 'flex';
-                focusBlurAmount = 0; // Reset safe start
-            } else {
-                btnFocus.classList.remove('active');
-                focusStatus.innerText = 'AF'; focusStatus.style.color = '#fff';
-                focusControlContainer.style.display = 'none';
-                focusBlurAmount = 0;
-            }
-            playTapeMechanicalSound('click');
-        });
-
-        btnExp.addEventListener('click', () => {
-            if(!rawStream) return;
-            isManualExp = !isManualExp;
-            if (isManualExp) {
-                isManualFocus = false; btnFocus.classList.remove('active');
-                focusControlContainer.style.display = 'none'; focusStatus.innerText = 'AF'; focusStatus.style.color = '#fff';
-                focusBlurAmount = 0;
-
-                btnExp.classList.add('active');
-                expStatus.style.display = 'block';
-                expControlContainer.style.display = 'flex';
-                updateExposureOSD();
-            } else {
-                btnExp.classList.remove('active');
-                expStatus.style.display = 'none';
-                expControlContainer.style.display = 'none';
-                exposureValue = 1.0; 
-                noiseLayer.style.opacity = '0.15';
-            }
-            playTapeMechanicalSound('click');
-        });
-
-        function updateExposureOSD() {
-            let evNum = (exposureValue - 1.0) * 2;
-            let evString = evNum > 0 ? `+${evNum.toFixed(1)}` : evNum.toFixed(1);
-            if (evNum === 0) evString = "0.0";
-            expStatus.innerText = `EV ${evString}`;
-            expStatus.style.color = '#ffeb3b';
-            
-            let baseNoise = 0.15;
-            let addedNoise = exposureValue > 1.0 ? (exposureValue - 1.0) * 0.35 : 0;
-            noiseLayer.style.opacity = (baseNoise + addedNoise).toString();
+        function flashWarn(text) {
+            osd.textContent = text;
+            osd.style.display = "block";
+            clearTimeout(warnTimer);
+            warnTimer = setTimeout(() => { osd.style.display = "none"; }, 1600);
         }
 
-        // ----------------------------------------------------
-        // Audio function for buttons
-        // ----------------------------------------------------
-        function toggleZoomMotor(isActivating) {
+        function fmt(ms) {
+            const s = Math.max(0, Math.floor(ms / 1000));
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            const ss = s % 60;
+            const p = (n) => String(n).padStart(2, "0");
+            return h + ":" + p(m) + ":" + p(ss);
+        }
+
+        function paintZoom() {
+            const percent = ((currentZoom - 1) / (MAX_ZOOM - 1)) * 100;
+            const digital = currentZoom > OPTICAL;
+            if (window.innerHeight > window.innerWidth) {
+                zoomBar.style.width = percent + "%";
+                zoomBar.style.height = "100%";
+            } else {
+                zoomBar.style.height = percent + "%";
+                zoomBar.style.width = "100%";
+            }
+            const color = digital ? "#ff2a2a" : "#fff";
+            zoomBar.style.background = color;
+            zoomTLabel.style.color = color;
+        }
+
+        function updateExpReadout() {
+            const ev = (exposure - 1) * 2;
+            const txt = ev > 0 ? "+" + ev.toFixed(1) : ev.toFixed(1);
+            expStatus.textContent = "EV " + (Math.abs(ev) < 0.05 ? "0.0" : txt);
+            const added = exposure > 1 ? (exposure - 1) * 0.22 : 0;
+            noiseLayer.style.opacity = String(0.14 + added);
+        }
+
+        function clickSound() {
             if (!audioCtx) return;
-            
-            if (isActivating) {
-                if (zoomMotorOsc) return; 
-                zoomMotorOsc = audioCtx.createOscillator();
-                const gainNode = audioCtx.createGain();
-                
-                zoomMotorOsc.type = 'sawtooth';
-                zoomMotorOsc.frequency.setValueAtTime(150, audioCtx.currentTime); // Low mechanical hum
-                
-                gainNode.gain.setValueAtTime(0.02, audioCtx.currentTime);
-                
-                zoomMotorOsc.connect(gainNode);
-                gainNode.connect(audioCtx.destination);
-                zoomMotorOsc.start();
-            } else {
-                if (zoomMotorOsc) {
-                    zoomMotorOsc.stop();
-                    zoomMotorOsc.disconnect();
-                    zoomMotorOsc = null;
-                }
-            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "square";
+            osc.frequency.setValueAtTime(1800, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.012, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.045);
         }
 
-        // ----------------------------------------------------
-        // Instant Step + Hold Math
-        // ----------------------------------------------------
-        function stepValue(type, direction) {
-            if (type === 'zoom') {
-                const step = 0.015; // Much slower, cinematic zoom speed
-                if (direction === 'in') currentZoom = Math.min(currentZoom + step, maxZoom);
-                else currentZoom = Math.max(currentZoom - step, 1.0);
-                
-                const percent = ((currentZoom - 1.0) / (maxZoom - 1.0)) * 100;
-                if (window.innerHeight > window.innerWidth) {
-                    zoomBar.style.width = `${percent}%`; zoomBar.style.height = '100%';
-                } else {
-                    zoomBar.style.height = `${percent}%`; zoomBar.style.width = '100%';
-                }
-                zoomTLabel.style.color = currentZoom > digitalZoomThreshold ? 'red' : '#fff';
-                zoomBar.style.background = currentZoom > digitalZoomThreshold ? 'red' : '#fff';
-            }
-            else if (type === 'focus' && isManualFocus) {
-                const step = 0.3; // Much larger step so blur changes noticeably per tap
-                if (direction === 'far') focusBlurAmount = Math.min(focusBlurAmount + step, 8.0);
-                else focusBlurAmount = Math.max(focusBlurAmount - step, 0);
-            }
-            else if (type === 'exp' && isManualExp) {
-                const step = 0.02; // Slower exposure change for precise control
-                if (direction === 'up') exposureValue = Math.min(exposureValue + step, 2.0);
-                else exposureValue = Math.max(exposureValue - step, 0.5);
-                updateExposureOSD();
-            }
-        }
-
-        function startButtonHold(type, direction) {
-            if (!rawStream) return;
-            toggleZoomMotor(true); 
-            
-            // Instantly execute one step so quick taps feel responsive
-            stepValue(type, direction);
-            
-            stopButtonHold(type); // clear existing intervals
-            
-            if (type === 'zoom') zoomInterval = setInterval(() => stepValue(type, direction), 50);
-            else if (type === 'focus') focusInterval = setInterval(() => stepValue(type, direction), 50);
-            else if (type === 'exp') expInterval = setInterval(() => stepValue(type, direction), 50);
-        }
-
-        function stopButtonHold(type) { 
-            toggleZoomMotor(false);
-            if (type === 'zoom' && zoomInterval) clearInterval(zoomInterval);
-            if (type === 'focus' && focusInterval) clearInterval(focusInterval);
-            if (type === 'exp' && expInterval) clearInterval(expInterval);
-        }
-
-        // Attach listeners with touchcancel added for iOS safety
-        ['mousedown', 'touchstart'].forEach(evt => {
-            btnZoomIn.addEventListener(evt, (e) => { e.preventDefault(); startButtonHold('zoom', 'in'); });
-            btnZoomOut.addEventListener(evt, (e) => { e.preventDefault(); startButtonHold('zoom', 'out'); });
-            btnFocusNear.addEventListener(evt, (e) => { e.preventDefault(); startButtonHold('focus', 'near'); });
-            btnFocusFar.addEventListener(evt, (e) => { e.preventDefault(); startButtonHold('focus', 'far'); });
-            btnExpDown.addEventListener(evt, (e) => { e.preventDefault(); startButtonHold('exp', 'down'); });
-            btnExpUp.addEventListener(evt, (e) => { e.preventDefault(); startButtonHold('exp', 'up'); });
-        });
-
-        ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(evt => {
-            btnZoomIn.addEventListener(evt, () => stopButtonHold('zoom'));
-            btnZoomOut.addEventListener(evt, () => stopButtonHold('zoom'));
-            btnFocusNear.addEventListener(evt, () => stopButtonHold('focus'));
-            btnFocusFar.addEventListener(evt, () => stopButtonHold('focus'));
-            btnExpDown.addEventListener(evt, () => stopButtonHold('exp'));
-            btnExpUp.addEventListener(evt, () => stopButtonHold('exp'));
-        });
-
-        setInterval(() => {
-            const chance = Math.random();
-            if (chance > 0.85) { 
-                isGlitching = true;
-                setTimeout(() => { isGlitching = false; }, Math.random() * 600 + 100); 
-            } else if (chance < 0.08) { 
-                isBlueScreen = true;
-                setTimeout(() => { isBlueScreen = false; }, Math.random() * 400 + 150);
-            }
-            if (Math.random() > 0.96 && osdWarnings.style.display === 'none') {
-                osdWarnings.innerText = Math.random() > 0.5 ? 'TAPE END' : 'C:31:22';
-                osdWarnings.style.display = 'block';
-            }
-        }, 4000);
-
-        async function startCamera() {
-            try {
-                rawStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } }, 
-                    audio: true 
-                });
-                
-                videoElement.srcObject = rawStream;
-                videoElement.load();
-                try { await videoElement.play(); } catch (playErr) {}
-
-                startScreen.style.display = 'none';
-                ui.style.display = 'block';
-                
-                if (!audioCtx) {
-                    setupRetroAudio(); 
-                    startAutofocusHunting(); 
-                    requestAnimationFrame(processFrame);
-                } else {
-                    if (micSource) { try { micSource.disconnect(); } catch(e){} }
-                    micSource = audioCtx.createMediaStreamSource(rawStream);
-                    micSource.connect(highpass);
-                }
-            } catch (err) { alert("Camera/Mic access denied or unavailable."); }
-        }
-
-        function startAutofocusHunting() {
-            setInterval(() => {
-                if (!isManualFocus && Math.random() > 0.75) { 
-                    focusBlurAmount = Math.random() * 2 + 1; 
-                    playTapeMechanicalSound('focus'); 
-                    setTimeout(() => { if (!isManualFocus) focusBlurAmount = 0; }, 600 + Math.random() * 800);
-                }
-            }, 3000);
-        }
-
-        function playTapeMechanicalSound(type) {
-            if(!audioCtx) return;
+        function mechSound(kind) {
+            if (!audioCtx) return;
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.connect(gain);
-            gain.connect(audioCtx.destination); 
-            
-            if (type === 'start') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(200, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
-                gain.gain.setValueAtTime(0.08, audioCtx.currentTime); 
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
-            } else if (type === 'stop') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.2);
-                gain.gain.setValueAtTime(0.05, audioCtx.currentTime); 
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
-            } else if (type === 'click') {
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(3000, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.02, audioCtx.currentTime); 
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
-                osc.start(); osc.stop(audioCtx.currentTime + 0.05);
-            } else if (type === 'focus') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(900, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.05);
-                gain.gain.setValueAtTime(0.01, audioCtx.currentTime); 
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
-                osc.start(); osc.stop(audioCtx.currentTime + 0.05);
-            } else if (type === 'beep') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(2500, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.05, audioCtx.currentTime); 
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
-                osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+            gain.connect(audioCtx.destination);
+            const t = audioCtx.currentTime;
+            if (kind === "start") {
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(140, t);
+                osc.frequency.exponentialRampToValueAtTime(420, t + 0.12);
+                gain.gain.setValueAtTime(0.03, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+                osc.start(); osc.stop(t + 0.18);
+            } else if (kind === "stop") {
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(380, t);
+                osc.frequency.exponentialRampToValueAtTime(90, t + 0.16);
+                gain.gain.setValueAtTime(0.025, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+                osc.start(); osc.stop(t + 0.18);
+            } else {
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(1400, t);
+                gain.gain.setValueAtTime(0.03, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+                osc.start(); osc.stop(t + 0.12);
             }
         }
 
-        function setupRetroAudio() {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            micSource = audioCtx.createMediaStreamSource(rawStream);
-            processedAudioDestination = audioCtx.createMediaStreamDestination();
-            
-            highpass = audioCtx.createBiquadFilter();
-            highpass.type = 'highpass'; highpass.frequency.value = 300; 
-            
-            const lowpass = audioCtx.createBiquadFilter();
-            lowpass.type = 'lowpass'; lowpass.frequency.value = 4500; 
-            
-            const distortion = audioCtx.createWaveShaper();
-            distortion.curve = makeDistortionCurve(3); 
-            distortion.oversample = '4x';
-            
-            hissNode = createWhiteNoise(audioCtx);
-            const hissGain = audioCtx.createGain();
-            hissGain.gain.value = 0.015; 
-            
-            hissNode.connect(hissGain);
-            hissGain.connect(processedAudioDestination);
-            hissNode.start(); 
-            
-            micSource.connect(highpass); highpass.connect(lowpass); lowpass.connect(distortion); distortion.connect(processedAudioDestination);
+        function setZoomMotor(on) {
+            if (!zoomGain || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            zoomGain.gain.cancelScheduledValues(t);
+            zoomGain.gain.setTargetAtTime(on ? 0.02 : 0, t, 0.03);
         }
 
-        function makeDistortionCurve(amount) {
-            const n_samples = 44100;
-            const curve = new Float32Array(n_samples);
-            for (let i = 0; i < n_samples; ++i) {
-                let x = i * 2 / n_samples - 1;
-                curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+        function applyStockAudio() {
+            if (!audioCtx) return;
+            const s = stock();
+            const t = audioCtx.currentTime;
+            lowpass.frequency.setTargetAtTime(s.lp, t, 0.05);
+            hp.frequency.setTargetAtTime(s.hp, t, 0.05);
+            presence.gain.setTargetAtTime(s.presence, t, 0.05);
+            hissGain.gain.setTargetAtTime(s.hiss, t, 0.08);
+            wowDepth.gain.setTargetAtTime(s.wow, t, 0.08);
+        }
+
+        function ensureAudio() {
+            if (audioCtx) return;
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new Ctx();
+            recordDest = audioCtx.createMediaStreamDestination();
+            inputGain = audioCtx.createGain();
+            inputGain.gain.value = 1.15;
+
+            hp = audioCtx.createBiquadFilter();
+            hp.type = "highpass";
+            hp.frequency.value = 80;
+            hp.Q.value = 0.7;
+
+            presence = audioCtx.createBiquadFilter();
+            presence.type = "peaking";
+            presence.frequency.value = 2800;
+            presence.Q.value = 0.8;
+            presence.gain.value = 1.6;
+
+            lowpass = audioCtx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 9800;
+            lowpass.Q.value = 0.65;
+
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -22;
+            comp.knee.value = 18;
+            comp.ratio.value = 2.1;
+            comp.attack.value = 0.012;
+            comp.release.value = 0.28;
+
+            const makeup = audioCtx.createGain();
+            makeup.gain.value = 1.25;
+
+            delayNode = audioCtx.createDelay(0.08);
+            delayNode.delayTime.value = 0.012;
+            const lfo = audioCtx.createOscillator();
+            lfo.frequency.value = 0.38;
+            wowDepth = audioCtx.createGain();
+            wowDepth.gain.value = 0.0011;
+            lfo.connect(wowDepth);
+            wowDepth.connect(delayNode.delayTime);
+            lfo.start();
+
+            const limiter = audioCtx.createDynamicsCompressor();
+            limiter.threshold.value = -3;
+            limiter.knee.value = 2;
+            limiter.ratio.value = 10;
+            limiter.attack.value = 0.003;
+            limiter.release.value = 0.12;
+
+            monitorGain = audioCtx.createGain();
+            monitorGain.gain.value = 0;
+
+            inputGain.connect(hp);
+            hp.connect(presence);
+            presence.connect(lowpass);
+            lowpass.connect(comp);
+            comp.connect(makeup);
+            makeup.connect(delayNode);
+            delayNode.connect(limiter);
+            limiter.connect(recordDest);
+            limiter.connect(monitorGain);
+            monitorGain.connect(audioCtx.destination);
+
+            const seconds = 2;
+            const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * seconds, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+            const hiss = audioCtx.createBufferSource();
+            hiss.buffer = buffer;
+            hiss.loop = true;
+            const hissHp = audioCtx.createBiquadFilter();
+            hissHp.type = "highpass";
+            hissHp.frequency.value = 5000;
+            hissGain = audioCtx.createGain();
+            hissGain.gain.value = 0.0024;
+            hiss.connect(hissHp);
+            hissHp.connect(hissGain);
+            hissGain.connect(limiter);
+            hiss.start();
+
+            const zoomNoise = audioCtx.createBufferSource();
+            zoomNoise.buffer = buffer;
+            zoomNoise.loop = true;
+            const zoomBp = audioCtx.createBiquadFilter();
+            zoomBp.type = "bandpass";
+            zoomBp.frequency.value = 180;
+            zoomBp.Q.value = 5;
+            zoomGain = audioCtx.createGain();
+            zoomGain.gain.value = 0;
+            zoomNoise.connect(zoomBp);
+            zoomBp.connect(zoomGain);
+            zoomGain.connect(audioCtx.destination);
+            zoomNoise.start();
+
+            applyStockAudio();
+        }
+
+        function setProgram(kind) {
+            if (!audioCtx) return;
+            if (micSource) { try { micSource.disconnect(); } catch (e) {} }
+            if (clipNode) { try { clipNode.disconnect(); } catch (e) {} }
+            if (kind === "mic" && micSource) micSource.connect(inputGain);
+            if (kind === "clip" && clipNode) clipNode.connect(inputGain);
+            const t = audioCtx.currentTime;
+            monitorGain.gain.setTargetAtTime(kind === "clip" ? 0.85 : 0, t, 0.05);
+        }
+
+        function attachMic(stream) {
+            if (!audioCtx) return;
+            if (micSource) { try { micSource.disconnect(); } catch (e) {} }
+            const audioTracks = stream.getAudioTracks();
+            if (!audioTracks.length) { micSource = null; return; }
+            micSource = audioCtx.createMediaStreamSource(stream);
+            if (mode === "cam") setProgram("mic");
+        }
+
+        function ensureClipNode() {
+            ensureAudio();
+            if (!clipNode) clipNode = audioCtx.createMediaElementSource(clipEl);
+        }
+
+        async function startCamera() {
+            ensureAudio();
+            try { await audioCtx.resume(); } catch (e) {}
+            if (rawStream) rawStream.getTracks().forEach((t) => t.stop());
+            try {
+                rawStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: facingMode },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 },
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false }
+                });
+            } catch (err) {
+                try {
+                    rawStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: facingMode } },
+                        audio: true
+                    });
+                } catch (err2) {
+                    rawStream = null;
+                    return false;
+                }
             }
-            return curve;
+            cameraEl.srcObject = rawStream;
+            try { await cameraEl.play(); } catch (e) {}
+            attachMic(rawStream);
+            return true;
         }
 
-        function createWhiteNoise(context) {
-            const bufferSize = context.sampleRate * 2; 
-            const buffer = context.createBuffer(1, bufferSize, context.sampleRate);
-            const output = buffer.getChannelData(0);
-            for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1; 
-            const whiteNoise = context.createBufferSource();
-            whiteNoise.buffer = buffer; whiteNoise.loop = true; 
-            return whiteNoise;
+        function stopCamera() {
+            if (rawStream) {
+                rawStream.getTracks().forEach((t) => t.stop());
+                rawStream = null;
+            }
+            cameraEl.srcObject = null;
+            if (micSource) { try { micSource.disconnect(); } catch (e) {} micSource = null; }
         }
 
-        let lastFrameTime = 0;
+        function sourceReady() {
+            if (mode === "dub") return clipEl.readyState >= 2 && clipEl.videoWidth > 2;
+            return !!(rawStream && cameraEl.readyState >= 2 && cameraEl.videoWidth > 2);
+        }
 
-        function processFrame(timestamp) {
+        function activeSource() {
+            return mode === "dub" ? clipEl : cameraEl;
+        }
+
+        function cover(srcW, srcH, zoom) {
+            const canvasAspect = W / H;
+            const srcAspect = srcW / srcH;
+            let cw, ch, cx, cy;
+            if (srcAspect > canvasAspect) {
+                ch = srcH;
+                cw = srcH * canvasAspect;
+                cx = (srcW - cw) / 2;
+                cy = 0;
+            } else {
+                cw = srcW;
+                ch = srcW / canvasAspect;
+                cx = 0;
+                cy = (srcH - ch) / 2;
+            }
+            const sw = cw / zoom;
+            const sh = ch / zoom;
+            let sx = cx + (cw - sw) / 2;
+            let sy = cy + (ch - sh) / 2;
+            sx = Math.max(0, Math.min(sx, srcW - sw));
+            sy = Math.max(0, Math.min(sy, srcH - sh));
+            return { sx, sy, sw, sh };
+        }
+
+        function drawStamp() {
+            const now = new Date();
+            let h = now.getHours();
+            const ampm = h >= 12 ? "PM" : "AM";
+            h = h % 12 || 12;
+            const p = (n) => String(n).padStart(2, "0");
+            const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+            const time = h + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds()) + " " + ampm;
+            const date = months[now.getMonth()] + " " + p(now.getDate()) + " " + now.getFullYear();
+            ctx.save();
+            ctx.font = "32px VT323, Courier New, monospace";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "bottom";
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "rgba(0,0,0,0.9)";
+            ctx.fillStyle = "#ffbf33";
+            ctx.strokeText(time, W - 16, H - 52);
+            ctx.fillText(time, W - 16, H - 52);
+            ctx.strokeText(date, W - 16, H - 16);
+            ctx.fillText(date, W - 16, H - 16);
+            ctx.restore();
+        }
+
+        function processFrame(ts) {
             requestAnimationFrame(processFrame);
+            const fps = night ? 18 : 30;
+            if (ts - lastFrame < 1000 / fps) return;
+            const dt = lastTick ? ts - lastTick : 0;
+            lastTick = ts;
+            lastFrame = ts;
 
-            const targetFPS = isNightShot ? 8 : 14; 
-            const frameInterval = 1000 / targetFPS;
-
-            if (!lastFrameTime) lastFrameTime = timestamp;
-            const elapsed = timestamp - lastFrameTime;
-
-            if (elapsed < frameInterval) return;
-            if (!stoppingFlag && isGlitching && Math.random() > 0.6) return;
-
-            lastFrameTime = timestamp - (elapsed % frameInterval);
-
-            if (videoElement.readyState === videoElement.HAVE_ENOUGH_DATA || stoppingFlag) {
-                
-                let isPortrait = window.innerHeight > window.innerWidth;
-                if (isRecording || stoppingFlag) isPortrait = canvas.height > canvas.width; 
-
-                const baseW = isPortrait ? 180 : 240;
-                const baseH = isPortrait ? 240 : 180;
-
-                if (canvas.width !== baseW) { 
-                    canvas.width = baseW; 
-                    canvas.height = baseH; 
-                    ctx.imageSmoothingEnabled = false; 
-                    ctx.webkitImageSmoothingEnabled = false;
-                }
-                
-                const canvasAspect = canvas.width / canvas.height;
-                const videoAspect = videoElement.videoWidth / videoElement.videoHeight;
-                
-                let sourceW = videoElement.videoWidth;
-                let sourceH = videoElement.videoHeight;
-                let sourceX = 0;
-                let sourceY = 0;
-
-                if (videoAspect > canvasAspect) {
-                    sourceW = videoElement.videoHeight * canvasAspect;
-                    sourceX = (videoElement.videoWidth - sourceW) / 2;
-                } else {
-                    sourceH = videoElement.videoWidth / canvasAspect;
-                    sourceY = (videoElement.videoHeight - sourceH) / 2;
-                }
-
-                // Integer math fix for Safari hardware acceleration
-                const sWidth = Math.max(1, Math.floor(sourceW / currentZoom));
-                const sHeight = Math.max(1, Math.floor(sourceH / currentZoom));
-                const sx = Math.max(0, Math.floor(sourceX + (sourceW - sWidth) / 2));
-                const sy = Math.max(0, Math.floor(sourceY + (sourceH - sHeight) / 2));
-
-                if (facingMode === 'user') {
-                    ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
-                }
-
-                if (!stoppingFlag && isGlitching && Math.random() > 0.5) {
-                    ctx.globalCompositeOperation = 'difference';
-                    ctx.drawImage(canvas, (Math.random() - 0.5) * 20, 0);
-                }
-
-                let filterString = '';
-                if (focusBlurAmount > 0) filterString += `blur(${focusBlurAmount}px) `;
-                if (isManualExp) filterString += `brightness(${exposureValue}) `;
-                ctx.filter = filterString.trim() || 'none';
-
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.globalAlpha = isNightShot ? 0.3 : 0.90; 
-
-                if (currentZoom > digitalZoomThreshold) {
-                    offscreenCanvas.width = isPortrait ? 90 : 120;
-                    offscreenCanvas.height = isPortrait ? 120 : 90;
-                    offCtx.imageSmoothingEnabled = false;
-                    offCtx.drawImage(videoElement, sx, sy, sWidth, sHeight, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-                    ctx.drawImage(offscreenCanvas, 0, 0, offscreenCanvas.width, offscreenCanvas.height, 0, 0, canvas.width, canvas.height);
-                } else {
-                    ctx.drawImage(videoElement, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
-                }
-                
-
-                offscreenCanvas.width = isPortrait ? 30 : 40;
-                offscreenCanvas.height = isPortrait ? 40 : 30;
-                offCtx.drawImage(videoElement, sx, sy, sWidth, sHeight, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-                
-                ctx.globalCompositeOperation = 'screen';
-                ctx.globalAlpha = 0.20; 
-                ctx.imageSmoothingEnabled = true; 
-                ctx.webkitImageSmoothingEnabled = true;
-                ctx.drawImage(offscreenCanvas, 0, 0, offscreenCanvas.width, offscreenCanvas.height, 0, -5, canvas.width, canvas.height + 10);
-                ctx.imageSmoothingEnabled = false; 
-                ctx.webkitImageSmoothingEnabled = false;
-
-                // Fixed filter reset location
-                ctx.filter = 'none';
-
-                if (facingMode === 'user') {
-                    ctx.restore();
-                }
-
-                if (isNightShot) {
-                    ctx.globalCompositeOperation = 'multiply';
-                    ctx.fillStyle = 'rgba(80, 255, 80, 0.4)';
-                    ctx.globalAlpha = 1.0;
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                } else {
-                    ctx.globalCompositeOperation = 'screen';
-                    ctx.fillStyle = 'rgba(35, 25, 30, 0.3)';
-                    ctx.globalAlpha = 1.0;
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                    ctx.globalCompositeOperation = 'multiply';
-                    ctx.fillStyle = 'rgba(255, 240, 225, 0.8)';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                }
-
-                if (!stoppingFlag && isBlueScreen) {
-                    ctx.globalCompositeOperation = 'source-over';
-                    ctx.fillStyle = '#0000AA';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-                    for (let i = 0; i < 8; i++) {
-                        ctx.fillRect(0, Math.random() * canvas.height, canvas.width, Math.random() * 4);
-                    }
-                }
-
-                ctx.globalAlpha = 1.0;
-                ctx.globalCompositeOperation = 'source-over';
-
-                // --- NEW: BURN-IN CANVAS TIMESTAMP ---
-                if (showDate) {
-                    const now = new Date();
-                    const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-                    let h = now.getHours();
-                    const ampm = h >= 12 ? 'PM' : 'AM';
-                    h = h % 12;
-                    h = h ? h : 12;
-                    const pad = (num) => String(num).padStart(2, '0');
-                    
-                    const timeStr = `${ampm} ${h}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-                    const dateStr = `${months[now.getMonth()]} ${pad(now.getDate())} ${now.getFullYear()}`;
-
-                    ctx.fillStyle = '#ffae42'; // Classic bright camcorder orange/yellow
-                    const fontSize = isPortrait ? 16 : 14; 
-                    ctx.font = `${fontSize}px "VT323", monospace`; 
-                    ctx.textAlign = 'right';
-                    
-                    ctx.shadowColor = '#000';
-                    ctx.shadowBlur = 0;
-                    ctx.shadowOffsetX = 2;
-                    ctx.shadowOffsetY = 2;
-
-                    const paddingRight = 10;
-                    const paddingBottom = 10;
-                    const lineSpacing = fontSize + 2;
-
-                    ctx.fillText(timeStr, canvas.width - paddingRight, canvas.height - paddingBottom - lineSpacing);
-                    ctx.fillText(dateStr, canvas.width - paddingRight, canvas.height - paddingBottom);
-                    
-                    ctx.shadowOffsetX = 0;
-                    ctx.shadowOffsetY = 0;
-                }
+            const rolling = (isRecording && !isPaused) || (mode === "dub" && !clipEl.paused && !clipEl.ended);
+            if (rolling) {
+                tapeMs += dt;
+                counterEl.textContent = fmt(tapeMs);
             }
+
+            if (!sourceReady()) {
+                ctx.fillStyle = "#000";
+                ctx.fillRect(0, 0, W, H);
+                return;
+            }
+
+            const src = activeSource();
+            const s = stock();
+            const rect = cover(src.videoWidth, src.videoHeight, currentZoom);
+            let blur = s.soft + (manualFocus ? focusBlur : 0);
+            if (currentZoom > OPTICAL) blur += Math.min(0.45, (currentZoom - OPTICAL) * 0.12);
+
+            workCtx.setTransform(1, 0, 0, 1, 0, 0);
+            workCtx.filter = "none";
+            workCtx.globalAlpha = 1;
+            workCtx.globalCompositeOperation = "source-over";
+            workCtx.save();
+            const look = [];
+            if (night) {
+                look.push("brightness(" + (manualExp ? Math.min(1.7, exposure * 1.15).toFixed(3) : "1.18") + ")");
+                look.push("contrast(1.06)");
+                look.push("saturate(0.22)");
+            } else {
+                look.push("contrast(" + s.contrast + ")");
+                look.push("brightness(" + (manualExp ? exposure.toFixed(3) : s.bright) + ")");
+                look.push("saturate(" + s.sat + ")");
+            }
+            if (blur > 0.05) look.push("blur(" + blur.toFixed(2) + "px)");
+            workCtx.filter = look.join(" ");
+            if (mode === "cam" && facingMode === "user") {
+                workCtx.translate(W, 0);
+                workCtx.scale(-1, 1);
+            }
+            workCtx.drawImage(src, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, W, H);
+            workCtx.restore();
+            workCtx.filter = "none";
+
+            if (!night && s.chroma > 0) {
+                prevCtx.drawImage(work, 0, 0);
+                workCtx.save();
+                workCtx.filter = "blur(" + s.chromaBlur + "px)";
+                workCtx.globalCompositeOperation = "color";
+                if (workCtx.globalCompositeOperation === "color") {
+                    workCtx.globalAlpha = s.chroma;
+                    workCtx.drawImage(prev, s.shift, 0);
+                }
+                workCtx.restore();
+                workCtx.filter = "none";
+                workCtx.globalAlpha = 1;
+                workCtx.globalCompositeOperation = "source-over";
+            }
+
+            ctx.filter = "none";
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = night ? 0.34 : s.hold;
+            ctx.drawImage(work, 0, 0);
+
+            ctx.globalCompositeOperation = "screen";
+            ctx.globalAlpha = s.smear;
+            ctx.drawImage(work, 0, -5, W, H + 10);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+
+            if (night) {
+                ctx.globalCompositeOperation = "multiply";
+                ctx.fillStyle = "rgba(80, 255, 80, 0.4)";
+                ctx.fillRect(0, 0, W, H);
+            } else {
+                ctx.globalCompositeOperation = "screen";
+                ctx.fillStyle = "rgba(35, 25, 30, 0.3)";
+                ctx.fillRect(0, 0, W, H);
+                ctx.globalCompositeOperation = "multiply";
+                ctx.fillStyle = "rgba(255, 240, 225, 0.8)";
+                ctx.fillRect(0, 0, W, H);
+            }
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+            if (showDate) drawStamp();
         }
 
-        function triggerSaveSuccess() {
-            saveIndicator.style.display = 'block';
-            playTapeMechanicalSound('beep');
-            setTimeout(() => { saveIndicator.style.display = 'none'; }, 3000);
+        function pickMime() {
+            if (typeof MediaRecorder === "undefined") return "";
+            const types = [
+                "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+                "video/mp4",
+                "video/webm;codecs=vp9,opus",
+                "video/webm;codecs=vp8,opus",
+                "video/webm"
+            ];
+            return types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+        }
+
+        function triggerSave() {
+            saveIndicator.style.display = "block";
+            mechSound("beep");
+            setTimeout(() => { saveIndicator.style.display = "none"; }, 2600);
+        }
+
+        async function exportVideo() {
+            const mime = (mediaRecorder && mediaRecorder.mimeType) || pickMime() || "video/webm";
+            const ext = mime.includes("mp4") ? "mp4" : "webm";
+            const filename = "HANDYCAM_" + Date.now() + "." + ext;
+            const blob = new Blob(recordedChunks, { type: mime });
+            const file = new File([blob], filename, { type: mime });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file], title: "Handycam" });
+                    triggerSave();
+                    return;
+                } catch (e) {}
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                a.remove();
+                URL.revokeObjectURL(url);
+                triggerSave();
+            }, 250);
         }
 
         function toggleRecording() {
+            if (!powered) return;
             if (!isRecording) {
-                if(audioCtx.state === 'suspended') audioCtx.resume(); 
-                playTapeMechanicalSound('start');
-
+                if (!sourceReady()) {
+                    flashWarn(mode === "dub" ? "NO TAPE" : "NO CAM");
+                    return;
+                }
+                if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+                    flashWarn("NO REC");
+                    return;
+                }
+                if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+                if (mode === "dub" && (clipEl.paused || clipEl.ended)) {
+                    if (clipEl.ended) clipEl.currentTime = 0;
+                    clipEl.play().catch(() => {});
+                }
+                mechSound("start");
                 recordedChunks = [];
-                const canvasStream = canvas.captureStream(15);
-                
-                const audioTracks = processedAudioDestination.stream.getAudioTracks();
-                if (audioTracks.length > 0) canvasStream.addTrack(audioTracks[0]);
-
-                mediaRecorder = new MediaRecorder(canvasStream);
-                mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+                const stream = canvas.captureStream(30);
+                const tracks = recordDest.stream.getAudioTracks();
+                if (tracks[0]) stream.addTrack(tracks[0]);
+                const mime = pickMime();
+                try {
+                    mediaRecorder = mime
+                        ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3500000, audioBitsPerSecond: 128000 })
+                        : new MediaRecorder(stream);
+                } catch (e) {
+                    try { mediaRecorder = new MediaRecorder(stream); }
+                    catch (e2) { flashWarn("NO REC"); return; }
+                }
+                mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
                 mediaRecorder.onstop = exportVideo;
-                
-                mediaRecorder.start(250);
-
+                mediaRecorder.start(200);
                 isRecording = true;
                 isPaused = false;
-                stoppingFlag = false;
-                container.classList.add('is-recording');
-                statusText.innerText = 'REC'; statusText.style.color = '#ff0000';
-                tapeSpeed.innerText = 'REC'; 
-                recDot.style.animation = 'blink 1s step-end infinite'; recDot.style.opacity = '1';
-                btnRecord.classList.add('active'); 
-                
-                btnPause.classList.remove('active-pause');
-                btnPause.innerText = 'PAUSE';
-
+                container.classList.add("is-recording");
+                statusText.textContent = "REC";
+                statusText.style.color = "#ff0000";
+                tapeSpeed.textContent = "REC";
+                recDot.style.animation = "blink 1s step-end infinite";
+                recDot.style.opacity = "1";
+                btnRecord.classList.add("active");
+                btnPause.classList.remove("active-pause");
+                btnPause.textContent = "PAUSE";
             } else {
-                playTapeMechanicalSound('stop');
-                
-                stoppingFlag = true;
-                
+                mechSound("stop");
                 setTimeout(() => {
-                    mediaRecorder.stop();
+                    if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
                     isRecording = false;
                     isPaused = false;
-                    stoppingFlag = false;
-                    container.classList.remove('is-recording');
-                    statusText.innerText = 'STBY'; statusText.style.color = '#eee';
-                    tapeSpeed.innerText = 'SP';
-                    recDot.style.animation = 'none'; recDot.style.opacity = '1';
-                    btnRecord.classList.remove('active'); 
-                    
-                    btnPause.classList.remove('active-pause');
-                    btnPause.innerText = 'PAUSE';
-                }, 500); 
+                    container.classList.remove("is-recording");
+                    statusText.textContent = mode === "dub" ? "PLAY" : "STBY";
+                    statusText.style.color = "#eee";
+                    tapeSpeed.textContent = "SP";
+                    btnRecord.classList.remove("active");
+                    btnPause.classList.remove("active-pause");
+                    btnPause.textContent = "PAUSE";
+                }, 280);
             }
         }
 
-       async function exportVideo() {
-            // Force Android to prefer mp4 if possible, otherwise fallback to webm
-            let mimeType = 'video/webm';
-            if (MediaRecorder.isTypeSupported('video/mp4')) {
-                mimeType = 'video/mp4';
-            } else if (mediaRecorder.mimeType) {
-                mimeType = mediaRecorder.mimeType;
-            }
-            
-            const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-            const filename = `Y2K_CAM_${Date.now()}.${ext}`;
-            const blob = new Blob(recordedChunks, { type: mimeType });
-            const file = new File([blob], filename, { type: mimeType });
+        function setStock(id) {
+            stockId = id;
+            const s = stock();
+            btnStock.textContent = s.label;
+            stockReadout.textContent = s.label;
+            applyStockAudio();
+        }
 
-            // 1. First try the native Share API (Best for iOS)
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({
-                        files: [file],
-                        title: 'Y2K Camcorder Footage'
-                    });
-                    console.log('Video shared/saved via native API.');
-                    triggerSaveSuccess();
-                    return; // Exit if share was successful
-                } catch (error) {
-                    console.log('User canceled native share or it failed. Falling back to direct download.', error);
-                }
-            } 
-            
-            // 2. Fallback: Direct Download Anchor (Best for Android Web Apps)
+        async function enterDub(file) {
+            if (isRecording) { flashWarn("STOP REC"); return; }
+            ensureAudio();
+            try { await audioCtx.resume(); } catch (e) {}
+            if (clipUrl) URL.revokeObjectURL(clipUrl);
+            clipUrl = URL.createObjectURL(file);
+            clipEl.src = clipUrl;
+            clipNameEl.textContent = file.name;
+            mode = "dub";
+            stopCamera();
+            btnDub.textContent = "LIVE";
+            btnDub.classList.add("active");
+            btnFlip.textContent = "LENS";
+            ensureClipNode();
+            setProgram("clip");
+            statusText.textContent = "PLAY";
+            statusText.style.color = "#9ad7ff";
+            try { await clipEl.play(); }
+            catch (e) { flashWarn("NO PLAY"); }
+        }
+
+        async function enterLive() {
+            if (isRecording) { flashWarn("STOP REC"); return; }
+            mode = "cam";
+            clipEl.pause();
+            btnDub.textContent = "DUB";
+            btnDub.classList.remove("active");
+            clipNameEl.textContent = "";
+            statusText.textContent = "STBY";
+            statusText.style.color = "#eee";
+            const ok = await startCamera();
+            if (!ok) flashWarn("NO CAM");
+            else setProgram("mic");
+        }
+
+        function step(type, dir) {
+            if (type === "zoom") {
+                currentZoom += dir === "in" ? 0.045 : -0.045;
+                currentZoom = Math.max(1, Math.min(MAX_ZOOM, currentZoom));
+                paintZoom();
+            } else if (type === "focus" && manualFocus) {
+                focusBlur += dir === "far" ? 0.12 : -0.12;
+                focusBlur = Math.max(0, Math.min(5, focusBlur));
+            } else if (type === "exp" && manualExp) {
+                exposure += dir === "up" ? 0.03 : -0.03;
+                exposure = Math.max(0.55, Math.min(1.75, exposure));
+                updateExpReadout();
+            }
+        }
+
+        function startHold(type, dir) {
+            if (!powered) return;
+            if (type === "zoom") setZoomMotor(true);
+            step(type, dir);
+            clearInterval(holdTimer);
+            holdTimer = setInterval(() => step(type, dir), 50);
+        }
+        function endHold() {
+            setZoomMotor(false);
+            clearInterval(holdTimer);
+            holdTimer = 0;
+        }
+        function bindHold(btn, type, dir) {
+            btn.addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+                startHold(type, dir);
+            });
+            btn.addEventListener("pointerup", endHold);
+            btn.addEventListener("pointercancel", endHold);
+        }
+
+        startScreen.addEventListener("click", async () => {
+            startScreen.style.display = "none";
+            ui.style.display = "block";
+            powered = true;
+            ensureAudio();
+            try { await audioCtx.resume(); } catch (e) {}
+            btnDate.classList.add("active");
+            btnDate.style.color = "#ffeb3b";
+            if (!loopOn) {
+                loopOn = true;
+                requestAnimationFrame(processFrame);
+            }
+            const ok = await startCamera();
+            if (!ok) flashWarn("NO CAM  USE DUB");
+            paintZoom();
+        });
+
+        btnRecord.addEventListener("click", toggleRecording);
+
+        btnFlip.addEventListener("click", async () => {
+            if (!powered || isRecording) { if (isRecording) flashWarn("STOP REC"); return; }
+            if (mode !== "cam") return;
+            clickSound();
+            flashOn = false;
+            btnFlash.classList.remove("active");
+            btnFlash.style.color = "#eee";
+            facingMode = facingMode === "environment" ? "user" : "environment";
+            const ok = await startCamera();
+            if (!ok) flashWarn("NO CAM");
+        });
+
+        btnFlash.addEventListener("click", async () => {
+            if (!powered || !rawStream) return;
+            clickSound();
+            const track = rawStream.getVideoTracks()[0];
+            if (!track) return;
             try {
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.style.display = 'none'; 
-                a.href = url; 
-                a.download = filename;
-                document.body.appendChild(a); 
-                
-                // Triggering a click programmatically
-                a.click();
-                
-                setTimeout(() => { 
-                    document.body.removeChild(a); 
-                    window.URL.revokeObjectURL(url); 
-                    triggerSaveSuccess();
-                }, 200);
-            } catch (err) {
-                console.error("Failed to force download: ", err);
-                alert("Could not save video automatically. Please check your browser permissions.");
+                flashOn = !flashOn;
+                await track.applyConstraints({ advanced: [{ torch: flashOn }] });
+                btnFlash.classList.toggle("active", flashOn);
+                btnFlash.style.color = flashOn ? "#ffeb3b" : "#eee";
+            } catch (e) {
+                flashOn = false;
+                btnFlash.classList.remove("active");
+                btnFlash.style.color = "#eee";
+                flashWarn("NO FLASH");
             }
-        }
-        
+        });
 
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('Offline Mode Active'))
-                    .catch(err => console.error('Offline Mode Failed', err));
+        btnNight.addEventListener("click", () => {
+            if (!powered) return;
+            night = !night;
+            btnNight.classList.toggle("active", night);
+            btnNight.style.color = night ? "#00ff00" : "#eee";
+            nsOverlay.style.display = night ? "block" : "none";
+            clickSound();
+        });
+
+        btnDate.addEventListener("click", () => {
+            if (!powered) return;
+            showDate = !showDate;
+            btnDate.classList.toggle("active", showDate);
+            btnDate.style.color = showDate ? "#ffeb3b" : "#eee";
+            clickSound();
+        });
+
+        btnStock.addEventListener("click", () => {
+            if (!powered) return;
+            const i = STOCK_ORDER.indexOf(stockId);
+            setStock(STOCK_ORDER[(i + 1) % STOCK_ORDER.length]);
+            clickSound();
+        });
+
+        btnDub.addEventListener("click", () => {
+            if (!powered) return;
+            if (isRecording) { flashWarn("STOP REC"); return; }
+            clickSound();
+            if (mode === "dub") enterLive();
+            else fileInput.click();
+        });
+
+        fileInput.addEventListener("change", () => {
+            const file = fileInput.files && fileInput.files[0];
+            fileInput.value = "";
+            if (file) enterDub(file);
+        });
+
+        clipEl.addEventListener("ended", () => {
+            if (mode === "dub" && !isRecording) {
+                statusText.textContent = "END";
+                statusText.style.color = "#ffeb3b";
+            }
+        });
+        clipEl.addEventListener("play", () => {
+            if (mode === "dub" && !isRecording) {
+                statusText.textContent = "PLAY";
+                statusText.style.color = "#9ad7ff";
+            }
+        });
+
+        btnPause.addEventListener("click", () => {
+            if (!powered) return;
+            clickSound();
+            if (isRecording && mediaRecorder) {
+                if (mediaRecorder.state === "recording") {
+                    mediaRecorder.pause();
+                    isPaused = true;
+                    if (mode === "dub") clipEl.pause();
+                    statusText.textContent = "PAUSE";
+                    statusText.style.color = "#ffeb3b";
+                    recDot.style.animation = "none";
+                    recDot.style.opacity = "0.45";
+                    btnPause.classList.add("active-pause");
+                    btnPause.textContent = "RESUME";
+                } else if (mediaRecorder.state === "paused") {
+                    mediaRecorder.resume();
+                    isPaused = false;
+                    if (mode === "dub") clipEl.play().catch(() => {});
+                    statusText.textContent = "REC";
+                    statusText.style.color = "#ff0000";
+                    recDot.style.animation = "blink 1s step-end infinite";
+                    recDot.style.opacity = "1";
+                    btnPause.classList.remove("active-pause");
+                    btnPause.textContent = "PAUSE";
+                }
+                return;
+            }
+            if (mode === "dub" && clipEl.src) {
+                if (clipEl.paused || clipEl.ended) {
+                    if (clipEl.ended) clipEl.currentTime = 0;
+                    clipEl.play().catch(() => {});
+                    btnPause.textContent = "PAUSE";
+                } else {
+                    clipEl.pause();
+                    statusText.textContent = "PAUSE";
+                    statusText.style.color = "#ffeb3b";
+                    btnPause.textContent = "PLAY";
+                }
+            }
+        });
+
+        btnFocus.addEventListener("click", () => {
+            if (!powered) return;
+            manualFocus = !manualFocus;
+            clickSound();
+            if (manualFocus) {
+                manualExp = false;
+                btnExp.classList.remove("active");
+                expBox.style.display = "none";
+                expStatus.style.display = "none";
+                btnFocus.classList.add("active");
+                focusStatus.textContent = "MF";
+                focusStatus.style.color = "#ffeb3b";
+                focusBox.style.display = "flex";
+            } else {
+                btnFocus.classList.remove("active");
+                focusStatus.textContent = "AF";
+                focusStatus.style.color = "#fff";
+                focusBox.style.display = "none";
+                focusBlur = 0;
+            }
+        });
+
+        btnExp.addEventListener("click", () => {
+            if (!powered) return;
+            manualExp = !manualExp;
+            clickSound();
+            if (manualExp) {
+                manualFocus = false;
+                focusBlur = 0;
+                btnFocus.classList.remove("active");
+                focusBox.style.display = "none";
+                focusStatus.textContent = "AF";
+                focusStatus.style.color = "#fff";
+                btnExp.classList.add("active");
+                expStatus.style.display = "block";
+                expBox.style.display = "flex";
+                updateExpReadout();
+            } else {
+                btnExp.classList.remove("active");
+                expStatus.style.display = "none";
+                expBox.style.display = "none";
+                exposure = 1;
+                noiseLayer.style.opacity = "0.14";
+            }
+        });
+
+        bindHold(btnZoomIn, "zoom", "in");
+        bindHold(btnZoomOut, "zoom", "out");
+        bindHold(document.getElementById("btn-focus-near"), "focus", "near");
+        bindHold(document.getElementById("btn-focus-far"), "focus", "far");
+        bindHold(document.getElementById("btn-exp-down"), "exp", "down");
+        bindHold(document.getElementById("btn-exp-up"), "exp", "up");
+        window.addEventListener("pointerup", endHold);
+
+        paintZoom();
+        btnDate.classList.add("active");
+        btnDate.style.color = "#ffeb3b";
+
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js").catch(() => {});
             });
         }
     </script>
