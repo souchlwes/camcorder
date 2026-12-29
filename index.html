@@ -308,9 +308,9 @@
         const MAX_ZOOM = 6;
 
         const STOCKS = {
-            hi8: { id: "hi8", label: "HI8", hold: 0.9, smear: 0.2, soft: 0.2, contrast: 0.95, bright: 1.04, sat: 1.12, chroma: 0.42, chromaBlur: 2.2, shift: 1, lp: 9800, hiss: 0.0032, wow: 0.0018, presence: 2.4, hp: 130, air: 1.7 },
-            dv:  { id: "dv",  label: "DV",  hold: 0.96, smear: 0.08, soft: 0, contrast: 1.02, bright: 1.02, sat: 1.04, chroma: 0.14, chromaBlur: 1.1, shift: 0.5, lp: 14000, hiss: 0.0012, wow: 0.00035, presence: 1.2, hp: 100, air: 2.2 },
-            vhs: { id: "vhs", label: "VHS", hold: 0.84, smear: 0.26, soft: 0.35, contrast: 0.92, bright: 1.05, sat: 1.16, chroma: 0.5, chromaBlur: 3, shift: 1.4, lp: 6800, hiss: 0.0055, wow: 0.0042, presence: 2.8, hp: 160, air: 0.4 },
+            hi8: { id: "hi8", label: "HI8", hold: 0.97, smear: 0.07, soft: 0.04, contrast: 1.04, bright: 1.01, sat: 1.06, chroma: 0.22, chromaBlur: 1.15, shift: 1, lp: 9800, hiss: 0.006, wow: 0.0018, presence: 2.4, hp: 130, air: 1.7, ccd: 0.4 },
+            dv:  { id: "dv",  label: "DV",  hold: 0.99, smear: 0.03, soft: 0, contrast: 1.06, bright: 1.0, sat: 1.02, chroma: 0.08, chromaBlur: 0.8, shift: 0.4, lp: 14000, hiss: 0.0016, wow: 0.00035, presence: 1.2, hp: 100, air: 2.2, ccd: 0.14 },
+            vhs: { id: "vhs", label: "VHS", hold: 0.94, smear: 0.12, soft: 0.16, contrast: 1.0, bright: 1.02, sat: 1.08, chroma: 0.3, chromaBlur: 1.6, shift: 1.2, lp: 6800, hiss: 0.008, wow: 0.0042, presence: 2.8, hp: 160, air: 0.4, ccd: 0.5 },
         };
         const STOCK_ORDER = ["hi8", "dv", "vhs"];
 
@@ -327,6 +327,18 @@
         const prev = document.createElement("canvas");
         prev.width = W; prev.height = H;
         const prevCtx = prev.getContext("2d", { alpha: false });
+        const plate = document.createElement("canvas");
+        plate.width = 220;
+        plate.height = 36;
+        const plateCtx = plate.getContext("2d", { alpha: true });
+        const smear = document.createElement("canvas");
+        smear.width = 96;
+        smear.height = 4;
+        const smearCtx = smear.getContext("2d", { alpha: false });
+        const meter = document.createElement("canvas");
+        meter.width = 24;
+        meter.height = 18;
+        const meterCtx = meter.getContext("2d", { alpha: false, willReadFrequently: true });
         const grain = document.createElement("canvas");
         grain.width = 128; grain.height = 128;
         const grainCtx = grain.getContext("2d", { alpha: true });
@@ -414,6 +426,7 @@
         let slipLeft = 0;
         let slipGap = 0;
         let focusSettle = 0;
+        let ae = 1;
         let zoomHeld = 0;
         let zooming = false;
         let transportOn = false;
@@ -636,7 +649,7 @@
             audioCtx = new Ctx();
             recordDest = audioCtx.createMediaStreamDestination();
             inputGain = audioCtx.createGain();
-            inputGain.gain.value = 1.15;
+            inputGain.gain.value = 1.4;
 
             hp = audioCtx.createBiquadFilter();
             hp.type = "highpass";
@@ -732,6 +745,10 @@
             zoomNoise.connect(zoomBp);
             zoomBp.connect(zoomGain);
             zoomGain.connect(audioCtx.destination);
+            const zoomIntoTape = audioCtx.createGain();
+            zoomIntoTape.gain.value = 0.7;
+            zoomGain.connect(zoomIntoTape);
+            zoomIntoTape.connect(limiter);
             zoomNoise.start();
 
             const motor = audioCtx.createBufferSource();
@@ -902,20 +919,23 @@
             h = h % 12 || 12;
             const p = (n) => String(n).padStart(2, "0");
             const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-            const time = h + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds()) + " " + ampm;
-            const date = months[now.getMonth()] + " " + p(now.getDate()) + " " + now.getFullYear();
-            ctx.save();
-            ctx.font = "32px VT323, Courier New, monospace";
-            ctx.textAlign = "right";
-            ctx.textBaseline = "bottom";
-            ctx.lineWidth = 4;
-            ctx.strokeStyle = "rgba(0,0,0,0.9)";
-            ctx.fillStyle = "#ffbf33";
-            ctx.strokeText(time, W - 16, H - 52);
-            ctx.fillText(time, W - 16, H - 52);
-            ctx.strokeText(date, W - 16, H - 16);
-            ctx.fillText(date, W - 16, H - 16);
-            ctx.restore();
+            const time = h + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds()) + ampm;
+            const date = months[now.getMonth()] + ". " + p(now.getDate()) + " " + now.getFullYear();
+            plateCtx.clearRect(0, 0, plate.width, plate.height);
+            plateCtx.font = "bold 14px Courier New, monospace";
+            plateCtx.textAlign = "right";
+            plateCtx.textBaseline = "top";
+            plateCtx.fillStyle = "#140e04";
+            plateCtx.fillText(time, plate.width - 1, 1);
+            plateCtx.fillText(date, plate.width - 1, 18);
+            plateCtx.fillStyle = "#f0c21a";
+            plateCtx.fillText(time, plate.width - 2, 0);
+            plateCtx.fillText(date, plate.width - 2, 17);
+            const dw = plate.width * 1.65;
+            const dh = plate.height * 1.65;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(plate, W - 14 - dw, H - 12 - dh, dw, dh);
+            ctx.imageSmoothingEnabled = true;
         }
 
         function processFrame(ts) {
@@ -977,8 +997,8 @@
             const s = stock();
             const rect = cover(src.videoWidth, src.videoHeight, currentZoom);
             let blur = s.soft + (manualFocus ? focusBlur : 0);
-            if (lp) blur += 0.4;
-            if (currentZoom > OPTICAL) blur += Math.min(0.45, (currentZoom - OPTICAL) * 0.12);
+            if (lp) blur += 0.18;
+            if (currentZoom > OPTICAL) blur += Math.min(0.22, (currentZoom - OPTICAL) * 0.07);
             if (!manualFocus && focusSettle > 0.02) {
                 blur += focusSettle;
                 focusSettle *= 0.9;
@@ -991,12 +1011,12 @@
             workCtx.save();
             const look = [];
             if (night) {
-                look.push("brightness(" + (manualExp ? Math.min(1.7, exposure * 1.15).toFixed(3) : "1.18") + ")");
+                look.push("brightness(" + (manualExp ? Math.min(1.7, exposure * 1.15).toFixed(3) : (1.18 * ae).toFixed(3)) + ")");
                 look.push("contrast(1.06)");
                 look.push("saturate(0.22)");
             } else {
                 look.push("contrast(" + s.contrast + ")");
-                look.push("brightness(" + (manualExp ? exposure.toFixed(3) : s.bright) + ")");
+                look.push("brightness(" + (manualExp ? exposure.toFixed(3) : (s.bright * ae).toFixed(3)) + ")");
                 look.push("saturate(" + s.sat + ")");
             }
             if (lp && !night) look.push("saturate(0.9)");
@@ -1042,7 +1062,7 @@
 
             ctx.globalCompositeOperation = "screen";
             ctx.globalAlpha = s.smear;
-            ctx.drawImage(work, 0, -5, W, H + 10);
+            ctx.drawImage(work, 0, -2, W, H + 4);
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = "source-over";
 
@@ -1052,17 +1072,49 @@
                 ctx.fillRect(0, 0, W, H);
             } else {
                 ctx.globalCompositeOperation = "screen";
-                ctx.fillStyle = "rgba(35, 25, 30, 0.3)";
+                ctx.globalAlpha = 0.1;
+                ctx.fillStyle = "#2a211c";
                 ctx.fillRect(0, 0, W, H);
                 ctx.globalCompositeOperation = "multiply";
-                ctx.fillStyle = "rgba(255, 240, 225, 0.8)";
+                ctx.globalAlpha = 0.2;
+                ctx.fillStyle = "#ffe4cc";
                 ctx.fillRect(0, 0, W, H);
             }
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = "source-over";
+            reactToLight(s);
             if (showDate && !rewinding) drawStamp();
             paintGlitch();
             paintFade();
+        }
+
+        function reactToLight(s) {
+            meterCtx.drawImage(work, 0, 0, meter.width, meter.height);
+            const data = meterCtx.getImageData(0, 0, meter.width, meter.height).data;
+            let sum = 0;
+            let max = 0;
+            const n = data.length / 4;
+            for (let i = 0; i < data.length; i += 4) {
+                const y = data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+                sum += y;
+                if (y > max) max = y;
+            }
+            const avg = sum / n;
+            let target = 1;
+            if (!manualExp && (avg > 155 || max > 220)) {
+                const dip = Math.min(0.34, Math.max(0, avg - 150) / 260 + (max > 220 ? 0.08 : 0));
+                target = 1 - dip * (night ? 0.4 : 1);
+            }
+            ae += (target - ae) * 0.1;
+            if (max < 205 || max - avg < 28) return;
+            smearCtx.filter = "contrast(3.8) brightness(1.2)";
+            smearCtx.drawImage(work, 0, 0, smear.width, smear.height);
+            smearCtx.filter = "none";
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
+            ctx.globalAlpha = (s.ccd || 0.3) * Math.min(1, (max - avg) / 70);
+            ctx.drawImage(smear, 0, 0, W, H);
+            ctx.restore();
         }
 
         function pickMime() {
@@ -1377,7 +1429,7 @@
         function endHold() {
             if (zooming) {
                 zooming = false;
-                if (!manualFocus) focusSettle = 0.45;
+                if (!manualFocus) focusSettle = 0.2;
             }
             setZoomMotor(false);
             clearInterval(holdTimer);
