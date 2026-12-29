@@ -229,6 +229,7 @@
             <button class="sleek-btn" id="btn-disp" type="button">DISP</button>
             <button class="sleek-btn" id="btn-speed" type="button">SP</button>
             <button class="sleek-btn" id="btn-play" type="button">PLAY</button>
+            <button class="sleek-btn" id="btn-rew" type="button">REW</button>
             <input id="file-dub" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" style="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;">
         </div>
 
@@ -307,9 +308,9 @@
         const MAX_ZOOM = 6;
 
         const STOCKS = {
-            hi8: { id: "hi8", label: "HI8", hold: 0.9, smear: 0.2, soft: 0.2, contrast: 0.95, bright: 1.04, sat: 1.12, chroma: 0.42, chromaBlur: 2.2, shift: 1, lp: 9800, hiss: 0.0024, wow: 0.0011, presence: 1.6, hp: 80 },
-            dv:  { id: "dv",  label: "DV",  hold: 0.96, smear: 0.08, soft: 0, contrast: 1.02, bright: 1.02, sat: 1.04, chroma: 0.14, chromaBlur: 1.1, shift: 0.5, lp: 14000, hiss: 0.0009, wow: 0.00025, presence: 0.4, hp: 70 },
-            vhs: { id: "vhs", label: "VHS", hold: 0.84, smear: 0.26, soft: 0.35, contrast: 0.92, bright: 1.05, sat: 1.16, chroma: 0.5, chromaBlur: 3, shift: 1.4, lp: 6800, hiss: 0.0048, wow: 0.0034, presence: 2.2, hp: 110 }
+            hi8: { id: "hi8", label: "HI8", hold: 0.9, smear: 0.2, soft: 0.2, contrast: 0.95, bright: 1.04, sat: 1.12, chroma: 0.42, chromaBlur: 2.2, shift: 1, lp: 9800, hiss: 0.0032, wow: 0.0018, presence: 2.4, hp: 130, air: 1.7 },
+            dv:  { id: "dv",  label: "DV",  hold: 0.96, smear: 0.08, soft: 0, contrast: 1.02, bright: 1.02, sat: 1.04, chroma: 0.14, chromaBlur: 1.1, shift: 0.5, lp: 14000, hiss: 0.0012, wow: 0.00035, presence: 1.2, hp: 100, air: 2.2 },
+            vhs: { id: "vhs", label: "VHS", hold: 0.84, smear: 0.26, soft: 0.35, contrast: 0.92, bright: 1.05, sat: 1.16, chroma: 0.5, chromaBlur: 3, shift: 1.4, lp: 6800, hiss: 0.0055, wow: 0.0042, presence: 2.8, hp: 160, air: 0.4 },
         };
         const STOCK_ORDER = ["hi8", "dv", "vhs"];
 
@@ -360,6 +361,7 @@
         const btnDisp = document.getElementById("btn-disp");
         const btnSpeed = document.getElementById("btn-speed");
         const btnPlay = document.getElementById("btn-play");
+        const btnRew = document.getElementById("btn-rew");
         const focusStatus = document.getElementById("focus-status");
         const expStatus = document.getElementById("exp-status");
         const focusBox = document.getElementById("focus-control-container");
@@ -405,13 +407,23 @@
         let fadeDir = 0;
         let lastPlayUrl = null;
         let returnMode = "cam";
+        let rewinding = false;
+        let glitch = null;
+        let glitchUntil = 0;
+        let slipAt = 0;
+        let slipLeft = 0;
+        let slipGap = 0;
+        let focusSettle = 0;
+        let zoomHeld = 0;
+        let zooming = false;
+        let transportOn = false;
         let flashOn = false;
         let isRecording = false;
         let isPaused = false;
         let mediaRecorder = null;
         let recordedChunks = [];
         let audioCtx = null;
-        let inputGain, hp, presence, lowpass, delayNode, wowDepth, hissGain, monitorGain, recordDest, zoomGain;
+        let inputGain, hp, presence, air, lowpass, delayNode, wowDepth, hissGain, monitorGain, recordDest, zoomGain, transportGain, rewGain, rewNoiseGain, rewOsc;
         let micSource = null;
         let clipNode = null;
         let clipUrl = null;
@@ -517,6 +529,95 @@
             zoomGain.gain.setTargetAtTime(on ? 0.02 : 0, t, 0.03);
         }
 
+        function setTransport(on) {
+            if (!transportGain || !audioCtx) return;
+            transportGain.gain.setTargetAtTime(on ? 0.018 : 0.005, audioCtx.currentTime, 0.12);
+        }
+
+        function setRewindSound(on) {
+            if (!rewGain || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            rewGain.gain.setTargetAtTime(on ? 0.035 : 0, t, 0.04);
+            rewNoiseGain.gain.setTargetAtTime(on ? 0.028 : 0, t, 0.05);
+            if (on) {
+                rewOsc.frequency.cancelScheduledValues(t);
+                rewOsc.frequency.setValueAtTime(150, t);
+                rewOsc.frequency.exponentialRampToValueAtTime(720, t + 0.45);
+            } else {
+                rewOsc.frequency.exponentialRampToValueAtTime(110, t + 0.18);
+            }
+        }
+
+        function kickGlitch(kind) {
+            const searching = kind === "rew";
+            const slip = kind === "slip";
+            glitch = {
+                y: Math.random() * H * 0.82,
+                h: slip ? 4 + Math.random() * 7 : searching ? 6 + Math.random() * 9 : 5 + Math.random() * 7,
+                shift: (Math.random() * 2 - 1) * (slip ? 5 : searching ? 7 : 4),
+                y2: 0,
+                h2: 0,
+                snow: slip ? 0.2 : searching ? 0.22 : 0.14
+            };
+            glitchUntil = performance.now() + (slip ? 140 : searching ? 90 : 90);
+        }
+
+        function armQuiet(now) {
+            const id = stock().id;
+            const wait = id === "dv" ? 80000 + Math.random() * 80000 : id === "vhs" ? 28000 + Math.random() * 32000 : 45000 + Math.random() * 50000;
+            slipAt = now + wait;
+            slipLeft = 0;
+        }
+
+        function considerSlip(ts) {
+            if (!isRecording || isPaused) return;
+            if (slipLeft > 0 && ts >= slipGap) {
+                kickGlitch("slip");
+                slipLeft--;
+                if (slipLeft > 0) slipGap = ts + 320 + Math.random() * 280;
+                else armQuiet(ts);
+                return;
+            }
+            if (slipLeft <= 0 && slipAt && ts >= slipAt) {
+                kickGlitch("slip");
+                const id = stock().id;
+                let extra = 0;
+                if (id === "vhs" && Math.random() < 0.55) extra = 1;
+                else if (id === "hi8" && Math.random() < 0.3) extra = 1;
+                slipLeft = extra;
+                if (extra) slipGap = ts + 340 + Math.random() * 300;
+                else armQuiet(ts);
+            }
+        }
+
+        function paintGlitch() {
+            const now = performance.now();
+            if (!glitch) return;
+            if (rewinding && now > glitchUntil) kickGlitch("rew");
+            else if (!rewinding && now > glitchUntil) { glitch = null; return; }
+            prevCtx.drawImage(canvas, 0, 0);
+            const g = glitch;
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.drawImage(prev, 0, g.y, W, g.h, g.shift, g.y, W, g.h);
+            if (g.h2) ctx.drawImage(prev, 0, g.y2, W, g.h2, -g.shift * 0.5, g.y2, W, g.h2);
+            ctx.globalAlpha = g.snow;
+            ctx.fillStyle = "rgba(220,220,220,0.95)";
+            const specks = rewinding ? 4 : 2;
+            for (let i = 0; i < specks; i++) {
+                ctx.fillRect(Math.random() * W, g.y + Math.random() * g.h, 10 + Math.random() * 36, 1);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function shuttleBack(video, dt) {
+            if (!rewinding || !video || video.readyState < 1 || !isFinite(video.duration)) return;
+            const next = Math.max(0, video.currentTime - (dt / 1000) * 7);
+            if (video.currentTime - next > 0.03) {
+                try { video.currentTime = next; } catch (e) {}
+            }
+        }
+
         function applyStockAudio() {
             if (!audioCtx) return;
             const s = stock();
@@ -524,6 +625,7 @@
             lowpass.frequency.setTargetAtTime(s.lp, t, 0.05);
             hp.frequency.setTargetAtTime(s.hp, t, 0.05);
             presence.gain.setTargetAtTime(s.presence, t, 0.05);
+            air.gain.setTargetAtTime(s.air, t, 0.05);
             hissGain.gain.setTargetAtTime(s.hiss, t, 0.08);
             wowDepth.gain.setTargetAtTime(s.wow, t, 0.08);
         }
@@ -538,14 +640,20 @@
 
             hp = audioCtx.createBiquadFilter();
             hp.type = "highpass";
-            hp.frequency.value = 80;
+            hp.frequency.value = 130;
             hp.Q.value = 0.7;
 
             presence = audioCtx.createBiquadFilter();
             presence.type = "peaking";
-            presence.frequency.value = 2800;
-            presence.Q.value = 0.8;
-            presence.gain.value = 1.6;
+            presence.frequency.value = 3400;
+            presence.Q.value = 0.9;
+            presence.gain.value = 2.4;
+
+            air = audioCtx.createBiquadFilter();
+            air.type = "peaking";
+            air.frequency.value = 5200;
+            air.Q.value = 0.7;
+            air.gain.value = 1.7;
 
             lowpass = audioCtx.createBiquadFilter();
             lowpass.type = "lowpass";
@@ -584,7 +692,8 @@
 
             inputGain.connect(hp);
             hp.connect(presence);
-            presence.connect(lowpass);
+            presence.connect(air);
+            air.connect(lowpass);
             lowpass.connect(comp);
             comp.connect(makeup);
             makeup.connect(delayNode);
@@ -624,6 +733,44 @@
             zoomBp.connect(zoomGain);
             zoomGain.connect(audioCtx.destination);
             zoomNoise.start();
+
+            const motor = audioCtx.createBufferSource();
+            motor.buffer = buffer;
+            motor.loop = true;
+            const motorBp = audioCtx.createBiquadFilter();
+            motorBp.type = "bandpass";
+            motorBp.frequency.value = 95;
+            motorBp.Q.value = 7;
+            transportGain = audioCtx.createGain();
+            transportGain.gain.value = 0.006;
+            motor.connect(motorBp);
+            motorBp.connect(transportGain);
+            transportGain.connect(limiter);
+            transportGain.connect(audioCtx.destination);
+            motor.start();
+
+            rewOsc = audioCtx.createOscillator();
+            rewOsc.type = "triangle";
+            rewOsc.frequency.value = 140;
+            rewGain = audioCtx.createGain();
+            rewGain.gain.value = 0;
+            rewOsc.connect(rewGain);
+            rewGain.connect(audioCtx.destination);
+            rewOsc.start();
+
+            const rewNoise = audioCtx.createBufferSource();
+            rewNoise.buffer = buffer;
+            rewNoise.loop = true;
+            const rewBp = audioCtx.createBiquadFilter();
+            rewBp.type = "bandpass";
+            rewBp.frequency.value = 900;
+            rewBp.Q.value = 0.8;
+            rewNoiseGain = audioCtx.createGain();
+            rewNoiseGain.gain.value = 0;
+            rewNoise.connect(rewBp);
+            rewBp.connect(rewNoiseGain);
+            rewNoiseGain.connect(audioCtx.destination);
+            rewNoise.start();
 
             applyStockAudio();
         }
@@ -780,10 +927,31 @@
             lastFrame = ts;
 
             stepFade(dt);
-            const rolling = (isRecording && !isPaused) || ((mode === "dub" || mode === "play") && !(mode === "play" ? playEl : clipEl).paused && !(mode === "play" ? playEl : clipEl).ended);
+            const tapeMoving = (isRecording && !isPaused) || ((mode === "play" || mode === "dub") && !(mode === "play" ? playEl : clipEl).paused && !(mode === "play" ? playEl : clipEl).ended);
+            if (tapeMoving !== transportOn) {
+                transportOn = tapeMoving;
+                setTransport(tapeMoving);
+            }
+            if (isRecording && !isPaused) considerSlip(ts);
+            if (rewinding) shuttleBack(mode === "dub" ? clipEl : playEl, dt);
+            const rolling = tapeMoving;
             if (rolling) {
                 tapeMs += dt;
                 counterEl.textContent = fmt(tapeMs);
+            }
+
+            if (rewinding) {
+                const tape = mode === "dub" ? clipEl : playEl;
+                ctx.filter = "none";
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = "source-over";
+                if (tape.readyState >= 2 && tape.videoWidth > 2) {
+                    const frame = cover(tape.videoWidth, tape.videoHeight, 1);
+                    ctx.drawImage(tape, frame.sx, frame.sy, frame.sw, frame.sh, 0, 0, W, H);
+                }
+                paintGlitch();
+                paintFade();
+                return;
             }
 
             if (!sourceReady()) {
@@ -800,6 +968,7 @@
                 ctx.globalAlpha = 1;
                 ctx.globalCompositeOperation = "source-over";
                 ctx.drawImage(src, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, W, H);
+                paintGlitch();
                 paintFade();
                 return;
             }
@@ -810,6 +979,10 @@
             let blur = s.soft + (manualFocus ? focusBlur : 0);
             if (lp) blur += 0.4;
             if (currentZoom > OPTICAL) blur += Math.min(0.45, (currentZoom - OPTICAL) * 0.12);
+            if (!manualFocus && focusSettle > 0.02) {
+                blur += focusSettle;
+                focusSettle *= 0.9;
+            }
 
             workCtx.setTransform(1, 0, 0, 1, 0, 0);
             workCtx.filter = "none";
@@ -887,7 +1060,8 @@
             }
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = "source-over";
-            if (showDate) drawStamp();
+            if (showDate && !rewinding) drawStamp();
+            paintGlitch();
             paintFade();
         }
 
@@ -957,6 +1131,10 @@
                 mechSound("start");
                 fade = 1;
                 fadeDir = -1;
+                kickGlitch("lock");
+                armQuiet(performance.now());
+                slipLeft = 1;
+                slipGap = performance.now() + 200;
                 recordedChunks = [];
                 const stream = canvas.captureStream(30);
                 const tracks = recordDest.stream.getAudioTracks();
@@ -1079,6 +1257,7 @@
             btnPlay.classList.add("active");
             statusText.textContent = "PLAY";
             statusText.style.color = "#9ad7ff";
+            kickGlitch("lock");
             if (playEl.getAttribute("src") !== lastPlayUrl) playEl.src = lastPlayUrl;
             if (playEl.ended) playEl.currentTime = 0;
             try { await playEl.play(); }
@@ -1120,9 +1299,58 @@
 
         btnPlay.addEventListener("click", playLast);
 
+        function beginRewind() {
+            if (!powered || isRecording) { if (isRecording) flashWarn("STOP REC"); return; }
+            if (rewinding) return;
+            const tape = mode === "dub" ? clipEl : playEl;
+            const hasTape = mode === "dub" ? !!clipEl.src : !!lastPlayUrl;
+            if (!hasTape) { flashWarn("NO TAPE"); return; }
+            rewinding = true;
+            btnRew.classList.add("active");
+            statusText.textContent = "REW";
+            statusText.style.color = "#ffeb3b";
+            ensureAudio();
+            audioCtx.resume().catch(() => {});
+            setRewindSound(true);
+            if (mode !== "dub" && playEl.getAttribute("src") !== lastPlayUrl) playEl.src = lastPlayUrl;
+            if (!tape.paused) tape.pause();
+            kickGlitch("rew");
+        }
+
+        function endRewind() {
+            if (!rewinding) return;
+            rewinding = false;
+            btnRew.classList.remove("active");
+            setRewindSound(false);
+            kickGlitch("lock");
+            if (mode === "play") {
+                playEl.play().catch(() => {});
+                statusText.textContent = "PLAY";
+                statusText.style.color = "#9ad7ff";
+            } else if (mode === "dub") {
+                clipEl.play().catch(() => {});
+                statusText.textContent = "PLAY";
+                statusText.style.color = "#9ad7ff";
+            } else if (!isRecording) {
+                statusText.textContent = "STBY";
+                statusText.style.color = "#eee";
+            }
+        }
+
+        btnRew.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            try { btnRew.setPointerCapture(e.pointerId); } catch (err) {}
+            beginRewind();
+        });
+        btnRew.addEventListener("pointerup", endRewind);
+        btnRew.addEventListener("pointercancel", endRewind);
+
         function step(type, dir) {
             if (type === "zoom") {
-                currentZoom += dir === "in" ? 0.045 : -0.045;
+                zoomHeld += 50;
+                const ramp = Math.min(1, zoomHeld / 380);
+                const rate = 0.016 + 0.026 * ramp;
+                currentZoom += dir === "in" ? rate : -rate;
                 currentZoom = Math.max(1, Math.min(MAX_ZOOM, currentZoom));
                 paintZoom();
             } else if (type === "focus" && manualFocus) {
@@ -1137,12 +1365,20 @@
 
         function startHold(type, dir) {
             if (!powered) return;
-            if (type === "zoom") setZoomMotor(true);
+            if (type === "zoom") {
+                zooming = true;
+                zoomHeld = 0;
+                setZoomMotor(true);
+            }
             step(type, dir);
             clearInterval(holdTimer);
             holdTimer = setInterval(() => step(type, dir), 50);
         }
         function endHold() {
+            if (zooming) {
+                zooming = false;
+                if (!manualFocus) focusSettle = 0.45;
+            }
             setZoomMotor(false);
             clearInterval(holdTimer);
             holdTimer = 0;
@@ -1363,7 +1599,7 @@
         bindHold(document.getElementById("btn-focus-far"), "focus", "far");
         bindHold(document.getElementById("btn-exp-down"), "exp", "down");
         bindHold(document.getElementById("btn-exp-up"), "exp", "up");
-        window.addEventListener("pointerup", endHold);
+        window.addEventListener("pointerup", () => { endHold(); endRewind(); });
 
         paintZoom();
         btnDate.classList.add("active");
