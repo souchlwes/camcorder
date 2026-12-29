@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="manifest.json">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=VT323&family=Nunito:wght@600;800&family=Fraunces:opsz,wght@9..144,560&display=swap');
 
         * { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; }
@@ -211,6 +211,43 @@
             .zoom-fill { top: 0; left: 0; height: 100%; }
             .zoom-digital-line { top: 0; left: 42%; width: 2px; height: 100%; }
         }
+        #title-sheet {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+            max-height: 68dvh; overflow: auto; -webkit-overflow-scrolling: touch;
+            background: #12141a; color: #f4f1ea;
+            border-top: 1px solid #2c3140;
+            padding: 14px 14px 22px;
+            font-family: Nunito, "Trebuchet MS", sans-serif;
+            touch-action: auto; user-select: auto; -webkit-user-select: auto;
+        }
+        #title-sheet[hidden] { display: none; }
+        .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .sheet-head span { letter-spacing: 0.14em; font-size: 13px; }
+        .sheet-head button, .sheet-row button, #title-save {
+            font-family: inherit; border: 0; background: #232838; color: #f4f1ea;
+            border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 700;
+        }
+        .sheet-row button.on, #title-grade.on { background: #d7d2c4; color: #1a1c24; }
+        #title-text {
+            width: 100%; min-height: 76px; resize: none; border: 0; border-radius: 12px;
+            background: #1c2030; color: #f7f4ee; font-family: Nunito, "Trebuchet MS", sans-serif;
+            font-size: 16px; font-weight: 700; line-height: 1.25; padding: 12px;
+            user-select: text; -webkit-user-select: text;
+        }
+        .sheet-label { display: block; margin: 10px 0 6px; font-size: 11px; letter-spacing: 0.12em; color: #b7b1a6; }
+        .sheet-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+        .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+        .color-line { display: flex; align-items: center; gap: 8px; }
+        .color-line input[type="color"] {
+            width: 34px; height: 34px; border: 0; padding: 0; background: none; border-radius: 50%;
+        }
+        .swatches button {
+            width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; padding: 0;
+        }
+        .swatches button.on { border-color: #fff; }
+        #title-size { width: 100%; accent-color: #d7d2c4; }
+        .sheet-note { margin: 10px 0 0; font-size: 12px; line-height: 1.35; color: #b7b1a6; font-weight: 600; }
+        #title-save { background: #f4f1ea; color: #1a1c24; }
     </style>
 </head>
 <body>
@@ -230,7 +267,10 @@
             <button class="sleek-btn" id="btn-speed" type="button">SP</button>
             <button class="sleek-btn" id="btn-play" type="button">PLAY</button>
             <button class="sleek-btn" id="btn-rew" type="button">REW</button>
+            <button class="sleek-btn" id="btn-title" type="button">TITLE</button>
+            <button class="sleek-btn" id="btn-snap" type="button">SNAP</button>
             <input id="file-dub" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" style="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;">
+            <input id="file-photo" type="file" accept="image/*" style="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;">
         </div>
 
         <div class="center-screen-area">
@@ -300,6 +340,59 @@
                 <button class="phys-record-btn" id="btn-phys-record" type="button" aria-label="Record"></button>
             </div>
         </div>
+    </div>
+
+    <div id="title-sheet" hidden>
+        <div class="sheet-head">
+            <span>TITLE</span>
+            <button id="title-close" type="button">CLOSE</button>
+        </div>
+        <textarea id="title-text" rows="3" placeholder="type the line"></textarea>
+        <div class="sheet-label">LOOK</div>
+        <div class="sheet-row" id="title-looks">
+            <button type="button" data-look="stroke">STROKE</button>
+            <button type="button" data-look="soft">SOFT</button>
+            <button type="button" data-look="card">CARD</button>
+        </div>
+        <div class="sheet-label">FONT</div>
+        <div class="sheet-row" id="title-fonts">
+            <button type="button" data-font="round">ROUND</button>
+            <button type="button" data-font="light">LIGHT</button>
+            <button type="button" data-font="serif">SERIF</button>
+        </div>
+        <div class="sheet-label">INK</div>
+        <div class="color-line">
+            <div class="swatches" id="title-fills"></div>
+            <input id="title-fill-pick" type="color" value="#f4f6ff" aria-label="Ink color">
+        </div>
+        <div id="title-edge-wrap">
+            <div class="sheet-label">EDGE</div>
+            <div class="color-line">
+                <div class="swatches" id="title-edges"></div>
+                <input id="title-edge-pick" type="color" value="#7d8cff" aria-label="Edge color">
+            </div>
+            <label class="sheet-label">WEIGHT <input id="title-edge-size" type="range" min="0.4" max="1.7" step="0.05" value="1"></label>
+        </div>
+        <div id="title-card-wrap">
+            <div class="sheet-label">CARD</div>
+            <div class="color-line">
+                <input id="title-card-pick" type="color" value="#10141c" aria-label="Card color">
+            </div>
+        </div>
+        <div class="sheet-label">PLACE</div>
+        <div class="sheet-row" id="title-places">
+            <button type="button" data-place="mid">MID</button>
+            <button type="button" data-place="low">LOW</button>
+            <button type="button" data-place="left">LEFT</button>
+        </div>
+        <label class="sheet-label">SIZE <input id="title-size" type="range" min="0.8" max="1.35" step="0.05" value="1"></label>
+        <div class="sheet-row">
+            <button id="title-snap" type="button">SNAP</button>
+            <button id="title-photo" type="button">PHOTO</button>
+            <button id="title-grade" type="button">GRADE</button>
+            <button id="title-save" type="button">SAVE</button>
+        </div>
+        <p class="sheet-note">SNAP takes the live picture. PHOTO adds one you already have. Change the words and colors after, then SAVE.</p>
     </div>
 
     <script>
@@ -379,6 +472,14 @@
         const focusBox = document.getElementById("focus-control-container");
         const expBox = document.getElementById("exp-control-container");
         const fileInput = document.getElementById("file-dub");
+        const btnTitle = document.getElementById("btn-title");
+        const titleSheet = document.getElementById("title-sheet");
+        const titleTextEl = document.getElementById("title-text");
+        const titleEdgeWrap = document.getElementById("title-edge-wrap");
+        const photoInput = document.getElementById("file-photo");
+        const btnTitlePhoto = document.getElementById("title-photo");
+        const btnTitleGrade = document.getElementById("title-grade");
+        const btnTitleSave = document.getElementById("title-save");
 
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
@@ -420,6 +521,27 @@
         let lastPlayUrl = null;
         let returnMode = "cam";
         let rewinding = false;
+        let titleText = "";
+        let titleLook = "stroke";
+        let titleFont = "round";
+        let titleFill = "#f4f6ff";
+        let titleEdge = "#7d8cff";
+        let titleCard = "#10141c";
+        let titleEdgeW = 1;
+        let titlePlace = "mid";
+        let titleSize = 1;
+        let titleGrade = false;
+        let photoMode = false;
+        let pendingSnap = false;
+        let photoEl = null;
+        let photoUrl = "";
+        let burning = false;
+        const burnEl = document.createElement("video");
+        burnEl.setAttribute("playsinline", "");
+        burnEl.playsInline = true;
+        burnEl.muted = true;
+        const TITLE_FILLS = ["#f4f6ff", "#8d98e6", "#f3e6cf", "#f0c4d0", "#1c1a22", "#f2d27a", "#9fd0e6", "#b7d6c2"];
+        const TITLE_EDGES = ["#7d8cff", "#3f628f", "#c56a3a", "#7d4d78", "#f4f6ff", "#1c1a22", "#5c6b4a", "#d98b8b"];
         let glitch = null;
         let glitchUntil = 0;
         let slipAt = 0;
@@ -970,7 +1092,7 @@
                 transportOn = tapeMoving;
                 setTransport(tapeMoving);
             }
-            if (isRecording && !isPaused) considerSlip(ts);
+            if (isRecording && !isPaused && !burning) considerSlip(ts);
             if (rewinding) shuttleBack(mode === "dub" ? clipEl : playEl, dt);
             const rolling = tapeMoving;
             if (rolling) {
@@ -992,6 +1114,27 @@
                 return;
             }
 
+            if (burning) {
+                drawTitledSource(burnEl);
+                return;
+            }
+
+            if (photoMode && photoEl && photoEl.complete && photoEl.naturalWidth) {
+                const frame = cover(photoEl.naturalWidth, photoEl.naturalHeight, 1);
+                ctx.filter = "none";
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = "source-over";
+                ctx.drawImage(photoEl, frame.sx, frame.sy, frame.sw, frame.sh, 0, 0, W, H);
+                if (titleGrade) paintWorn();
+                drawTitle();
+                return;
+            }
+
+            if (titleText && mode === "dub" && clipEl.readyState >= 2 && clipEl.videoWidth > 2) {
+                drawTitledSource(clipEl);
+                return;
+            }
+
             if (!sourceReady()) {
                 ctx.fillStyle = "#000";
                 ctx.fillRect(0, 0, W, H);
@@ -1006,7 +1149,10 @@
                 ctx.globalAlpha = 1;
                 ctx.globalCompositeOperation = "source-over";
                 ctx.drawImage(src, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, W, H);
-                paintGlitch();
+                if (titleText && titleGrade) paintWorn();
+                if (maybeSnap()) { paintFade(); return; }
+                if (titleText) drawTitle();
+                else paintGlitch();
                 paintFade();
                 return;
             }
@@ -1102,6 +1248,8 @@
             ctx.globalCompositeOperation = "source-over";
             reactToLight(s);
             if (showDate && !rewinding) drawStamp();
+            if (maybeSnap()) { paintFade(); return; }
+            if (titleText && mode === "cam") drawTitle();
             paintGlitch();
             paintFade();
         }
@@ -1155,6 +1303,326 @@
             ctx.globalAlpha = Math.min(0.26, (s.ccd || 0.2) * 0.55);
             ctx.drawImage(smear, 0, 0, W, H);
             ctx.restore();
+        }
+
+        function drawTitledSource(src) {
+            ctx.filter = "none";
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+            if (src && src.readyState >= 2 && src.videoWidth > 2) {
+                const frame = cover(src.videoWidth, src.videoHeight, 1);
+                ctx.drawImage(src, frame.sx, frame.sy, frame.sw, frame.sh, 0, 0, W, H);
+            } else {
+                ctx.fillStyle = "#111";
+                ctx.fillRect(0, 0, W, H);
+            }
+            if (titleGrade) paintWorn();
+            if (maybeSnap()) return;
+            drawTitle();
+        }
+
+        function paintWorn() {
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
+            ctx.globalAlpha = 0.1;
+            ctx.fillStyle = "#c9d7ef";
+            ctx.fillRect(0, 0, W, H);
+            ctx.globalCompositeOperation = "multiply";
+            ctx.globalAlpha = 0.2;
+            ctx.fillStyle = "#f2e0cc";
+            ctx.fillRect(0, 0, W, H);
+            const leak = ctx.createLinearGradient(0, H * 0.8, 0, H);
+            leak.addColorStop(0, "rgba(255, 160, 50, 0)");
+            leak.addColorStop(1, "rgba(255, 148, 40, 0.34)");
+            ctx.globalCompositeOperation = "screen";
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = leak;
+            ctx.fillRect(0, Math.floor(H * 0.8), W, H);
+            ctx.fillStyle = vignette;
+            ctx.globalAlpha = 0.55;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.fillRect(0, 0, W, H);
+            ctx.globalCompositeOperation = "overlay";
+            ctx.globalAlpha = 0.16;
+            const ox = (Math.random() * 48) | 0;
+            const oy = (Math.random() * 48) | 0;
+            ctx.drawImage(grain, -ox, -oy, W + 64, H + 64);
+            ctx.restore();
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+        }
+
+        function wrapTitle(maxW) {
+            const lines = [];
+            titleText.split(/\n/).forEach((para) => {
+                const words = para.trim().split(/\s+/).filter(Boolean);
+                if (!words.length) return;
+                let line = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    const next = line + " " + words[i];
+                    if (ctx.measureText(next).width <= maxW) line = next;
+                    else { lines.push(line); line = words[i]; }
+                }
+                lines.push(line);
+            });
+            return lines.slice(0, 6);
+        }
+
+        function drawTitle() {
+            const text = titleText.trim();
+            if (!text) return;
+            const weight = titleFont === "light" ? 600 : titleFont === "serif" ? 560 : 800;
+            const family = titleFont === "serif" ? "Fraunces, Georgia, serif" : "Nunito, Trebuchet MS, sans-serif";
+            const size = Math.round((titleLook === "card" ? 30 : 42) * titleSize);
+            ctx.save();
+            ctx.font = weight + " " + size + "px " + family;
+            if ("letterSpacing" in ctx) ctx.letterSpacing = Math.max(0, Math.round(size * 0.015)) + "px";
+            ctx.textBaseline = "top";
+            ctx.lineJoin = "round";
+            ctx.miterLimit = 2;
+            const left = titlePlace === "left";
+            ctx.textAlign = left ? "left" : "center";
+            const maxW = left || titleLook === "card" ? W * 0.72 : W * 0.84;
+            const lines = wrapTitle(maxW);
+            const lh = size * (titleLook === "card" ? 1.16 : 1.08);
+            const blockH = lines.length * lh;
+            let x = left ? 36 : W / 2;
+            let y = titlePlace === "low" ? H - blockH - 36 : (H - blockH) / 2;
+            if (titleLook === "card") {
+                let widest = 0;
+                lines.forEach((l) => { widest = Math.max(widest, ctx.measureText(l).width); });
+                const padX = 16;
+                const padY = 12;
+                ctx.textAlign = "left";
+                if (titlePlace === "mid") x = (W - widest) / 2;
+                else x = 36;
+                if (titlePlace === "low") y = H - blockH - 48;
+                else if (titlePlace === "left") y = 40;
+                const bx = x - padX;
+                const by = y - padY;
+                const bw = widest + padX * 2;
+                const bh = blockH + padY * 2;
+                ctx.beginPath();
+                const r = 12;
+                ctx.moveTo(bx + r, by);
+                ctx.arcTo(bx + bw, by, bx + bw, by + bh, r);
+                ctx.arcTo(bx + bw, by + bh, bx, by + bh, r);
+                ctx.arcTo(bx, by + bh, bx, by, r);
+                ctx.arcTo(bx, by, bx + bw, by, r);
+                ctx.closePath();
+                ctx.fillStyle = hexAlpha(titleCard, 0.62);
+                ctx.fill();
+                ctx.fillStyle = titleFill;
+                lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh));
+            } else if (titleLook === "soft") {
+                ctx.lineWidth = Math.max(2, size * 0.06);
+                ctx.strokeStyle = "rgba(18, 22, 40, 0.28)";
+                ctx.fillStyle = titleFill;
+                lines.forEach((l, i) => {
+                    ctx.strokeText(l, x, y + i * lh);
+                    ctx.fillText(l, x, y + i * lh);
+                });
+            } else {
+                ctx.lineWidth = size * 0.24 * titleEdgeW;
+                ctx.strokeStyle = titleEdge;
+                ctx.shadowColor = titleEdge;
+                ctx.shadowBlur = size * 0.18;
+                lines.forEach((l, i) => ctx.strokeText(l, x, y + i * lh));
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = titleFill;
+                lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh));
+            }
+            ctx.restore();
+        }
+
+        function hexAlpha(hex, a) {
+            const h = hex.replace("#", "");
+            const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+            const n = parseInt(full, 16);
+            return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+        }
+
+        function markTitleChoice(root, attr, value) {
+            root.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.getAttribute(attr) === value));
+        }
+
+        function paintTitleControls() {
+            markTitleChoice(document.getElementById("title-looks"), "data-look", titleLook);
+            markTitleChoice(document.getElementById("title-fonts"), "data-font", titleFont);
+            markTitleChoice(document.getElementById("title-places"), "data-place", titlePlace);
+            document.querySelectorAll("#title-fills button").forEach((b) => b.classList.toggle("on", b.dataset.color === titleFill));
+            document.querySelectorAll("#title-edges button").forEach((b) => b.classList.toggle("on", b.dataset.color === titleEdge));
+            document.getElementById("title-fill-pick").value = titleFill;
+            document.getElementById("title-edge-pick").value = titleEdge;
+            document.getElementById("title-card-pick").value = titleCard;
+            titleEdgeWrap.style.display = titleLook === "stroke" ? "block" : "none";
+            document.getElementById("title-card-wrap").style.display = titleLook === "card" ? "block" : "none";
+            btnTitleGrade.classList.toggle("on", titleGrade);
+            btnTitle.classList.toggle("active", !!titleText.trim() || photoMode);
+            btnTitlePhoto.textContent = photoMode ? "BACK" : "PHOTO";
+        }
+
+        function warmTitleFonts() {
+            if (!document.fonts || !document.fonts.load) return;
+            document.fonts.load("800 42px Nunito").catch(() => {});
+            document.fonts.load("600 42px Nunito").catch(() => {});
+            document.fonts.load("560 40px Fraunces").catch(() => {});
+        }
+
+        function leavePhoto() {
+            photoMode = false;
+            titleGrade = false;
+            if (ui) ui.style.display = powered ? "block" : "none";
+            btnTitlePhoto.textContent = "PHOTO";
+            paintTitleControls();
+        }
+
+        function maybeSnap() {
+            if (!pendingSnap) return false;
+            pendingSnap = false;
+            const img = new Image();
+            img.onload = () => {
+                photoEl = img;
+                photoMode = true;
+                titleGrade = false;
+                ui.style.display = "none";
+                titleSheet.hidden = false;
+                warmTitleFonts();
+                paintTitleControls();
+            };
+            img.src = canvas.toDataURL("image/jpeg", 0.92);
+            return true;
+        }
+
+        function requestSnap() {
+            if (!powered || burning) return;
+            if (isRecording) { flashWarn("STOP REC"); return; }
+            if (photoMode) leavePhoto();
+            if (mode === "cam" && !sourceReady()) { flashWarn("NO CAM"); return; }
+            clickSound();
+            pendingSnap = true;
+        }
+
+        function saveStill() {
+            canvas.toBlob(async (blob) => {
+                if (!blob) return;
+                const filename = "HANDYCAM_" + Date.now() + ".jpg";
+                const file = new File([blob], filename, { type: "image/jpeg" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file], title: "Handycam" });
+                        triggerSave();
+                        return;
+                    } catch (e) {}
+                }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    triggerSave();
+                }, 250);
+            }, "image/jpeg", 0.92);
+        }
+
+        function stopBurn() {
+            burning = false;
+            burnEl.onended = null;
+            try { burnEl.pause(); } catch (e) {}
+            if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+            isRecording = false;
+            isPaused = false;
+            container.classList.remove("is-recording");
+            statusText.textContent = mode === "cam" ? "STBY" : "PLAY";
+            statusText.style.color = "#eee";
+            tapeSpeed.textContent = speedLabel();
+            recDot.style.animation = "none";
+            recDot.style.opacity = "0";
+            btnRecord.classList.remove("active");
+        }
+
+        function startBurnRecorder() {
+            if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+                burning = false;
+                flashWarn("NO REC");
+                return;
+            }
+            recordedChunks = [];
+            const stream = canvas.captureStream(30);
+            try {
+                const cap = burnEl.captureStream();
+                const audio = cap.getAudioTracks()[0];
+                if (audio) stream.addTrack(audio);
+            } catch (e) {}
+            const mime = pickMime();
+            try {
+                mediaRecorder = mime
+                    ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3500000, audioBitsPerSecond: 128000 })
+                    : new MediaRecorder(stream);
+            } catch (e) {
+                try { mediaRecorder = new MediaRecorder(stream); }
+                catch (e2) { burning = false; flashWarn("NO REC"); return; }
+            }
+            mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
+            mediaRecorder.onstop = exportVideo;
+            mediaRecorder.start(200);
+            isRecording = true;
+            isPaused = false;
+            container.classList.add("is-recording");
+            statusText.textContent = "SAVING";
+            statusText.style.color = "#ff0000";
+            recDot.style.opacity = "1";
+            btnRecord.classList.add("active");
+        }
+
+        function saveTitle() {
+            if (!powered) return;
+            if (photoMode && photoEl && photoEl.complete) {
+                if (!titleText.trim()) { flashWarn("TYPE A LINE"); return; }
+                saveStill();
+                return;
+            }
+            const src = mode === "play" ? lastPlayUrl : mode === "dub" ? clipUrl : "";
+            if (!src) { flashWarn("DUB A VIDEO"); return; }
+            if (!titleText.trim()) { flashWarn("TYPE A LINE"); return; }
+            if (isRecording || burning) return;
+            if (mode === "dub") clipEl.pause();
+            if (mode === "play") playEl.pause();
+            burning = true;
+            statusText.textContent = "SAVING";
+            burnEl.onended = () => { if (burning) stopBurn(); };
+            const begin = () => {
+                burnEl.muted = false;
+                burnEl.play().then(startBurnRecorder).catch(() => {
+                    burning = false;
+                    flashWarn("NO PLAY");
+                });
+            };
+            const fromStart = () => {
+                if (burnEl.currentTime < 0.04) begin();
+                else {
+                    burnEl.onseeked = () => { burnEl.onseeked = null; begin(); };
+                    try { burnEl.currentTime = 0; }
+                    catch (e) { begin(); }
+                }
+            };
+            if (burnEl.getAttribute("src") !== src) {
+                burnEl.onloadeddata = () => {
+                    burnEl.onloadeddata = null;
+                    fromStart();
+                };
+                burnEl.src = src;
+            } else if (burnEl.readyState >= 2) fromStart();
+            else {
+                burnEl.onloadeddata = () => {
+                    burnEl.onloadeddata = null;
+                    fromStart();
+                };
+            }
         }
 
         function pickMime() {
@@ -1502,7 +1970,10 @@
             paintZoom();
         });
 
-        btnRecord.addEventListener("click", toggleRecording);
+        btnRecord.addEventListener("click", () => {
+            if (burning) { stopBurn(); return; }
+            toggleRecording();
+        });
 
         btnFlip.addEventListener("click", async () => {
             if (!powered || isRecording) { if (isRecording) flashWarn("STOP REC"); return; }
@@ -1696,6 +2167,86 @@
         paintZoom();
         btnDate.classList.add("active");
         btnDate.style.color = "#ffeb3b";
+
+        function addSwatch(root, color, pick) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.dataset.color = color;
+            b.style.background = color;
+            b.addEventListener("click", () => pick(color));
+            root.appendChild(b);
+        }
+        TITLE_FILLS.forEach((c) => addSwatch(document.getElementById("title-fills"), c, (color) => { titleFill = color; paintTitleControls(); }));
+        TITLE_EDGES.forEach((c) => addSwatch(document.getElementById("title-edges"), c, (color) => { titleEdge = color; paintTitleControls(); }));
+        document.getElementById("title-fill-pick").addEventListener("input", (e) => { titleFill = e.target.value; paintTitleControls(); });
+        document.getElementById("title-edge-pick").addEventListener("input", (e) => { titleEdge = e.target.value; paintTitleControls(); });
+        document.getElementById("title-card-pick").addEventListener("input", (e) => { titleCard = e.target.value; paintTitleControls(); });
+        document.getElementById("title-edge-size").addEventListener("input", (e) => { titleEdgeW = parseFloat(e.target.value) || 1; });
+        paintTitleControls();
+
+        btnTitle.addEventListener("click", () => {
+            if (!powered) return;
+            clickSound();
+            const open = titleSheet.hasAttribute("hidden");
+            if (open) {
+                titleSheet.hidden = false;
+                warmTitleFonts();
+            } else titleSheet.hidden = true;
+        });
+        document.getElementById("title-close").addEventListener("click", () => { titleSheet.hidden = true; });
+        titleTextEl.addEventListener("input", () => {
+            titleText = titleTextEl.value;
+            paintTitleControls();
+        });
+        document.getElementById("title-looks").addEventListener("click", (e) => {
+            const look = e.target.getAttribute("data-look");
+            if (!look) return;
+            titleLook = look;
+            paintTitleControls();
+        });
+        document.getElementById("title-fonts").addEventListener("click", (e) => {
+            const font = e.target.getAttribute("data-font");
+            if (!font) return;
+            titleFont = font;
+            paintTitleControls();
+        });
+        document.getElementById("title-places").addEventListener("click", (e) => {
+            const place = e.target.getAttribute("data-place");
+            if (!place) return;
+            titlePlace = place;
+            paintTitleControls();
+        });
+        document.getElementById("title-size").addEventListener("input", (e) => {
+            titleSize = parseFloat(e.target.value) || 1;
+        });
+        btnTitleGrade.addEventListener("click", () => {
+            titleGrade = !titleGrade;
+            paintTitleControls();
+        });
+        btnTitlePhoto.addEventListener("click", () => {
+            if (!powered) return;
+            if (photoMode) { leavePhoto(); return; }
+            photoInput.click();
+        });
+        document.getElementById("title-snap").addEventListener("click", requestSnap);
+        document.getElementById("btn-snap").addEventListener("click", requestSnap);
+        photoInput.addEventListener("change", () => {
+            const file = photoInput.files && photoInput.files[0];
+            photoInput.value = "";
+            if (!file) return;
+            if (photoUrl) URL.revokeObjectURL(photoUrl);
+            photoUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                photoEl = img;
+                photoMode = true;
+                titleGrade = true;
+                ui.style.display = "none";
+                paintTitleControls();
+            };
+            img.src = photoUrl;
+        });
+        btnTitleSave.addEventListener("click", saveTitle);
 
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", () => {
