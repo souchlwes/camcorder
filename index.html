@@ -308,9 +308,9 @@
         const MAX_ZOOM = 6;
 
         const STOCKS = {
-            hi8: { id: "hi8", label: "HI8", hold: 0.97, smear: 0.07, soft: 0.04, contrast: 1.04, bright: 1.01, sat: 1.06, chroma: 0.22, chromaBlur: 1.15, shift: 1, lp: 9800, hiss: 0.006, wow: 0.0018, presence: 2.4, hp: 130, air: 1.7, ccd: 0.4 },
-            dv:  { id: "dv",  label: "DV",  hold: 0.99, smear: 0.03, soft: 0, contrast: 1.06, bright: 1.0, sat: 1.02, chroma: 0.08, chromaBlur: 0.8, shift: 0.4, lp: 14000, hiss: 0.0016, wow: 0.00035, presence: 1.2, hp: 100, air: 2.2, ccd: 0.14 },
-            vhs: { id: "vhs", label: "VHS", hold: 0.94, smear: 0.12, soft: 0.16, contrast: 1.0, bright: 1.02, sat: 1.08, chroma: 0.3, chromaBlur: 1.6, shift: 1.2, lp: 6800, hiss: 0.008, wow: 0.0042, presence: 2.8, hp: 160, air: 0.4, ccd: 0.5 },
+            hi8: { id: "hi8", label: "HI8", hold: 0.97, smear: 0.07, soft: 0.04, contrast: 1.04, bright: 1.01, sat: 1.06, chroma: 0.22, chromaBlur: 1.15, shift: 1, lp: 9800, hiss: 0.01, wow: 0.0018, presence: 2.4, hp: 160, air: 1.7, ccd: 0.4 },
+            dv:  { id: "dv",  label: "DV",  hold: 0.99, smear: 0.03, soft: 0, contrast: 1.06, bright: 1.0, sat: 1.02, chroma: 0.08, chromaBlur: 0.8, shift: 0.4, lp: 14000, hiss: 0.0045, wow: 0.00035, presence: 1.2, hp: 120, air: 2.2, ccd: 0.14 },
+            vhs: { id: "vhs", label: "VHS", hold: 0.94, smear: 0.12, soft: 0.16, contrast: 1.0, bright: 1.02, sat: 1.08, chroma: 0.3, chromaBlur: 1.6, shift: 1.2, lp: 6800, hiss: 0.016, wow: 0.0042, presence: 2.8, hp: 180, air: 0.4, ccd: 0.5 },
         };
         const STOCK_ORDER = ["hi8", "dv", "vhs"];
 
@@ -544,7 +544,7 @@
 
         function setTransport(on) {
             if (!transportGain || !audioCtx) return;
-            transportGain.gain.setTargetAtTime(on ? 0.018 : 0.005, audioCtx.currentTime, 0.12);
+            transportGain.gain.setTargetAtTime(on ? 0.026 : 0.008, audioCtx.currentTime, 0.12);
         }
 
         function setRewindSound(on) {
@@ -650,11 +650,20 @@
             recordDest = audioCtx.createMediaStreamDestination();
             inputGain = audioCtx.createGain();
             inputGain.gain.value = 1.4;
+            inputGain.channelCount = 1;
+            inputGain.channelCountMode = "explicit";
+            inputGain.channelInterpretation = "speakers";
 
             hp = audioCtx.createBiquadFilter();
             hp.type = "highpass";
-            hp.frequency.value = 130;
+            hp.frequency.value = 160;
             hp.Q.value = 0.7;
+
+            const mud = audioCtx.createBiquadFilter();
+            mud.type = "peaking";
+            mud.frequency.value = 280;
+            mud.Q.value = 0.8;
+            mud.gain.value = -2.4;
 
             presence = audioCtx.createBiquadFilter();
             presence.type = "peaking";
@@ -673,12 +682,15 @@
             lowpass.frequency.value = 9800;
             lowpass.Q.value = 0.65;
 
+            const preamp = audioCtx.createGain();
+            preamp.gain.value = 2.6;
+
             const comp = audioCtx.createDynamicsCompressor();
-            comp.threshold.value = -22;
-            comp.knee.value = 18;
-            comp.ratio.value = 2.1;
+            comp.threshold.value = -24;
+            comp.knee.value = 10;
+            comp.ratio.value = 4.5;
             comp.attack.value = 0.012;
-            comp.release.value = 0.28;
+            comp.release.value = 0.5;
 
             const makeup = audioCtx.createGain();
             makeup.gain.value = 1.25;
@@ -704,10 +716,12 @@
             monitorGain.gain.value = 0;
 
             inputGain.connect(hp);
-            hp.connect(presence);
+            hp.connect(mud);
+            mud.connect(presence);
             presence.connect(air);
             air.connect(lowpass);
-            lowpass.connect(comp);
+            lowpass.connect(preamp);
+            preamp.connect(comp);
             comp.connect(makeup);
             makeup.connect(delayNode);
             delayNode.connect(limiter);
@@ -725,11 +739,15 @@
             hiss.loop = true;
             const hissHp = audioCtx.createBiquadFilter();
             hissHp.type = "highpass";
-            hissHp.frequency.value = 5000;
+            hissHp.frequency.value = 1800;
+            const hissLp = audioCtx.createBiquadFilter();
+            hissLp.type = "lowpass";
+            hissLp.frequency.value = 8500;
             hissGain = audioCtx.createGain();
-            hissGain.gain.value = 0.0024;
+            hissGain.gain.value = 0.01;
             hiss.connect(hissHp);
-            hissHp.connect(hissGain);
+            hissHp.connect(hissLp);
+            hissLp.connect(hissGain);
             hissGain.connect(limiter);
             hiss.start();
 
@@ -919,7 +937,7 @@
             h = h % 12 || 12;
             const p = (n) => String(n).padStart(2, "0");
             const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-            const time = h + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds()) + ampm;
+            const time = h + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds()) + " " + ampm;
             const date = months[now.getMonth()] + ". " + p(now.getDate()) + " " + now.getFullYear();
             plateCtx.clearRect(0, 0, plate.width, plate.height);
             plateCtx.font = "bold 14px Courier New, monospace";
